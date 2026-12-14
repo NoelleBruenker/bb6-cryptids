@@ -1,0 +1,6 @@
+M2 resets 40000000 final (27, 2, 25) bits; time 59
+  even-epoch entry at reset 8 k= 12 in H: False nearest H: 11
+  even-epoch entry at reset 123 k= 244 in H: False nearest H: 307
+  even-epoch entry at reset 197 k= 384 in H: False nearest H: 307
+  even-epoch entry at reset 704 k= 1374 in H: False nearest H: 1265
+  even-epoch entry at reset 49973 k= 99581 in H: False nearest H: 81899
