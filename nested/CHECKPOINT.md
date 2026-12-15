@@ -34,6 +34,11 @@ encoding of closure + windows + certificates (session 16's symbolic engine was t
 because digits were explicit and the post-nest word star is unbounded, while the tree check stops as soon as L >= 4 and
 the explored X tokens are consumed).
 
+**Update (16o): the A1 tree check has a hole.** Its verdict ignores X tokens beyond the explored prefix; for an X-front nest
+with j >= 2 the window is declared done before the buried X (the old front) is read. Modelling that X faithfully (coarse2.py)
+produces real-but-junk tapes (W1 . X adjacency, then a 111 pattern) where the digit-free outside regime allows further nests.
+So the A1 route also needs "no nest at an X front" (the W lemma), i.e. the same wall as section 3.
+
 ## 3. Why no closed digit-coupled invariant yet
 Every finite abstraction tried leaks at the same spot: a nest (all digits odd, r = 0 mod 6) at an X front, which the
 real machine never does. In real runs the digit counter overflows only when its fuel (the tape words a nest wrote)

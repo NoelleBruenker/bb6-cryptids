@@ -1446,3 +1446,20 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   (a) prove the race margin (needs control of the churning left encoding: cryptid-like risk);
   (b) prove deeper nests at any front are harmless: needs macro rules (and Lean lemmas) for every token adjacency
       produced by buried X tokens; the coarse closure shows the junk variety keeps growing.
+
+## session 16o: A1-route windows in the symbolic engine; a hole in the A1 tree check
+- coarse2.py: outside regime digit-free ('O'), tails S / T1 / T1n (T1: at most one X, only right after a W_{=2} word),
+  nest tails K = (V|WBIG)+ base; every nest opens an explicit window Yg(3,[0]^(2j+1), H.K); exit when L >= 4, segs S1-legal
+  and the tail is inside T1. 30k states: 63 tags, ~165 'no rule' fails, all from junk such as C | 0010111010...
+- The junk is real TM behaviour after an X-front nest: words(ks) . X_old -> Yg turns the last W2 into X0 right before X_old,
+  Xw leaves W1 . X_old, then PC/Yg/Dp produce 001011(10)^.. (a '111'), where the digit-free outside regime then allows nests.
+- HOLE in the A1 tree check (a2tree5.py `verdict`): ok is declared once L >= 4 and every X *in the explored prefix* is consumed
+  (xend = end of the last explored X, 0 if none); the unexplored continuation is assumed to be FILL (words only). For an X-front nest
+  the old front X sits right after words(ks), so with j >= 2 (L = 2j+1 >= 5 at once) the window is declared ok before the buried X
+  is read; fillcheck.py itself notes that an X in the continuation flips verdicts to S1bad. So the outline's "window = until the
+  buried X is consumed" is not what the code checks, and the outside closure (S1 tapes) never sees the buried X.
+  The real machine never nests at an X front (W lemma), so this matters only for the over-approximation; but the A1 proof as
+  written depends on it.
+- Consequence: the digit-independent outside regime + finite windows cannot close by itself; X-front nests must be excluded,
+  which brings back the W lemma (X-front C states have Phi odd), and W's induction needs S2/G1, which fail on crafted tapes
+  through double-exhaustion coincidences (14r-14t). Same wall as before, reached from the A1 side.
