@@ -1387,3 +1387,13 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   head x tape product cannot see. Same wall as session 14b ("invariant must tie (r, digits) to the tape").
 - Next idea: frame/counter theory: track per tape position a bound on which digit the next carry can reach,
   i.e. couple "head (oldest digits) changes" to the tape front being F_old (pop of a frame).
+
+## session 16j: coupled pair closure (pair.py) does not converge either
+- pair.py: states = (head, tape node) pairs, tape graph built lazily, windows only where a nest head meets its real tape.
+- 300k pairs at cap, 66k todo, 7.4k tapes, 488 windows (516k window states); fails: 204 tape (e.g. PC | W4 H_{=0} . SA,
+  junk from window exits), 102 windows not closing (nests with head [1^(3+t),*], r=12+6t at fronts like 0010 V^t . SA).
+- Data (xr2.py, index of FIRST even digit at X-front C states): 0:7910 1:1122 2:426 3:186 4:46 5:25 >=6:17.
+  So the even digit that blocks a nest at X fronts is usually in the oldest 3 digits, but not always: no fixed head
+  width captures it.
+- Session 13e/13f recap: only the left region's capacity supplies the ~1-bit last-stretch margin; right-end-only
+  invariants fail. Every finite abstraction tried so far (grammar x Phi, stack, head x tape, pairs) leaks spurious nests.
