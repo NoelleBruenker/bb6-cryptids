@@ -1535,3 +1535,17 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - Candidate Parity Lemma: in every reachable r = 0 phase, (a) the flip is at a W1.word or end front, (b) until the nest the fronts
   are only X / W1.word alternations, end W1 and Xw images, with no zero appends. Then (O/R oddness) no X-front nest. (a)/(b) are
   local tape conditions near the flip front, much weaker than W or L*; still need a proof that real tapes satisfy them.
+
+## session 16u: the parity invariant, tested (closure/ls/ph3.py, fpar.py, inv.py)
+- ph3 (8,000 hx4 level starts x 3000 steps): 132 r = 0 phases, 0 parity breaks, 0 X-front nests. Flip fronts: end W1 (phases of
+  exactly 2^k C steps: Lemma O), W1.W_n (n = 2,3,5,8,11,13), W4.W1, W6.W1, W7.W2, one junk W1.X4 (nest at a non-X junk front).
+  W_{3k+1}.W_{>=2} acts like W1.word (PC appends 0^(2k), Yg, then C at X).
+- Parity formula (from the proved one-pass theorem): proc time T(S) mod 2 = number of digits processed with x2 = 0 while the
+  suffix result S1 is all 1s (every other case adds an even amount). fpar.py computes T mod 2 and inc in linear time with
+  1-run counts capped (they only matter for a, which only enters even terms); matches fastproc on 5,000 random lists.
+- inv.py: at every C state of an r = 0 phase that is NOT in the end region, T(ds) is odd <=> the front is X:
+  409 states (X 198, W1.W2 159, W4/W7/W10/W12 fronts, W1.W1 4, W1.X0 1, ...) all ok; exceptions only at end fronts
+  (W1 end / W2 end, where no X can come) and one junk front. This invariant implies no X-front nest (nest = T = 0 at the front).
+- Not automatic: appending 0^(2k) flips T's parity for ~54% of random lists (independent of k >= 1), so preservation across
+  W_{3k+1} walks needs the phase list shape. Next: enumerate the transition types between consecutive C states of a phase
+  (X -> W_{j+1}.., W1.W_n -> X, W_{3k+1}.W_n -> X, W1.W1 -> W_{>=2}, ...) and prove T-parity vs front for each, plus the start.
