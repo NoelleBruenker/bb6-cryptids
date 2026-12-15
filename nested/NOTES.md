@@ -1411,3 +1411,17 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   exact). Problem: when the C scan enters mid, whether mid still has an even digit is lost (gen0 merges [a,0] -> [a+2]).
 - Alternative: whole-configuration regular invariant (FAR-style / SAT search over DFAs on the TM tape), since the
   digit-word correspondence is positional and might be regular modulo small counts.
+
+## session 16l: robustness of the machine, n-gram invariant check
+- craft/mk.py: 200 configs C(r=6j+6, all-odd digits, tape X_j + random words + 0010) = the "spurious" X-front nests:
+  0 halt in 2*10^8 raw steps each.
+- craft/mk3.py: 1000 random macro configs (kind in C/PC/Aw/Dp/Yg/Xw, any r 3..30, ANY digits 0..7, tape = random
+  sequence of W_n, X_j, H_p tokens): 0 halt in 5*10^6 steps. With junk tokens ('1','11','011',...) 10/400 halt.
+  With arbitrary TM state at arbitrary positions ~20% halt. So the kind/encoding context matters, values/order mostly don't.
+  Suggests a coarse invariant: left = macro-kind encoding of (r, any digits), right = (W|X|H)* tokens.
+- ctl/slk.py: strictly k-local (n-gram) closed language, F seeded from a real run and grown: HALT reachable for
+  k = 4..12 (first version claimed CLOSED: bug, left move used rw instead of rw[1:]; caught by replaying the real run
+  against the abstract set). Matches bbe's note that the BB(5) deciders fail on it.
+- bbe status (9 Nov): from blank tape only ONE nested run so far (sweep 5,391); the next is ~10^800 sweeps away.
+- Next candidates: token-level closure over the coarse language above (macro kinds + any digits + W/X/H tokens),
+  extending the macro rules to every token adjacency (the gaps like Aw facing H_{=0}+word need new Lean lemmas).
