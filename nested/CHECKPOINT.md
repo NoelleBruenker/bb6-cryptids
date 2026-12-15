@@ -62,3 +62,15 @@ Tried and failed (details in NOTES.md 16g-16n):
 2. **Harmless deeper nests**: show a nest at any front still ends in a sweep configuration; needs macro rules for all
    buried-X adjacencies (variety looked unbounded).
 3. Larger automata searches (SAT-based FAR): cheap, unlikely to work for a race.
+
+## 5. Update (16p-16q): the "no X-front nest" lemma, sharpened and tested
+- Reduction (paper, from macro.py's C rules): a C output is all-odd iff its input is odd^m 0 1^n; an X-front all-odd C
+  needs the bare route after such an output at a W1.word front (lemma L*), and a nest there additionally needs
+  r = 0 mod 6, i.e. an odd number of r+3 events (Y-empty, b >= 2) since the level start.
+- Exhaustive search over all token tapes up to depth 6 from level starts (closure/ls/ex2.py, ~4.5M tapes):
+  L* itself fails (hundreds of hits), but every hit has r = 3 mod 6; 0 X-front nests. 3 crafted tapes HALT, all with an
+  X token directly before the tape end, so any tape language must exclude that.
+- Starting directly in an r = 0 phase with grammar tapes (ex3.py) gives X-front nests. So the open lemma is
+  history-dependent: which fronts can an r+3 flip occur at, given the nest recursion that wrote the tape.
+- **Open lemma, precisely:** in every configuration reachable from blank, no C state at an X front has all-odd digits
+  with r = 0 mod 6 (r >= 6). With it, the A1 route closes (the outside closure never sees a buried X).
