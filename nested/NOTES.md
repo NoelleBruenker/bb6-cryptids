@@ -1397,3 +1397,17 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   width captures it.
 - Session 13e/13f recap: only the left region's capacity supplies the ~1-bit last-stretch margin; right-end-only
   invariants fail. Every finite abstraction tried so far (grammar x Phi, stack, head x tape, pairs) leaks spurious nests.
+
+## session 16k: frame data (fr2.py, fr3.py in /tmp, macro.py runs)
+- Every all-odd C state is preceded by a C step whose OUTPUT was already all-odd (walk appended only odds);
+  X-front C states always follow a C step with a non-all-odd output.
+- C steps with all-odd output happen only at fronts: W1 E (fuel exhausted), W2 E, or X ... (then Xw -> C at a W front).
+  Never at "W1 W..." (which would walk W1 -> Yg -> C at an X front with unchanged digits).
+- Reading: overflow of the digit counter (all-odd) is synchronised with the fuel running out (front W1 E) or with an
+  X turnaround. That is a counter-vs-fuel coupling: the fuel words were written by the last nest as words(ks), so the
+  tape is (roughly) the complement of the counter. A finite abstraction that forgets values cannot see the sync;
+  the invariant has to relate digits and words positionally (digit-by-word), not by flags.
+- Candidate abstraction: digits = head ++ opaque mid ++ exact tail (appends go to tail, C on an even-containing tail is
+  exact). Problem: when the C scan enters mid, whether mid still has an even digit is lost (gen0 merges [a,0] -> [a+2]).
+- Alternative: whole-configuration regular invariant (FAR-style / SAT search over DFAs on the TM tape), since the
+  digit-word correspondence is positional and might be regular modulo small counts.
