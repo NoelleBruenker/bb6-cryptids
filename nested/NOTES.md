@@ -1425,3 +1425,11 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - bbe status (9 Nov): from blank tape only ONE nested run so far (sweep 5,391); the next is ~10^800 sweeps away.
 - Next candidates: token-level closure over the coarse language above (macro kinds + any digits + W/X/H tokens),
   extending the macro rules to every token adjacency (the gaps like Aw facing H_{=0}+word need new Lean lemmas).
+
+## session 16m: coarse closure (coarse.py): digits arbitrary, tape = any W/X/H token sequence, nests allowed anywhere
+- With H_0 allowed: PC facing 000 (no macro rule). With H_p p>=1, END = any W then blank:
+  20k states, not closed (6k todo), ~200 'no rule' fails (PC facing W_{=0} H_p ...), ~2000 window tags from
+  junk C tapes (0010101(10)^.., 001011.., ...) that real runs never produce.
+- So the coarse language is not closed under the macro rules: either the macro rule set must be extended to every
+  token adjacency (and more junk keeps appearing), or the language must be finer, which brings back the
+  spurious-nest problem. No finite abstraction tried so far closes.
