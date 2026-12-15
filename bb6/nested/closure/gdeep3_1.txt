@@ -1,0 +1,17 @@
+12 25 19999 good 6666 bad 0 maxr 24
+6 49 19999 good 6666 bad 0 maxr 18
+24 37 19999 good 6667 bad 0 maxr 30
+6 57 19999 good 6666 bad 0 maxr 18
+6 47 19999 good 6666 bad 0 maxr 9
+6 8 19999 good 6667 bad 0 maxr 18
+6 54 19999 good 6667 bad 0 maxr 24
+6 44 19999 good 6666 bad 0 maxr 18
+12 21 19999 good 6666 bad 0 maxr 12
+24 60 19999 good 6666 bad 0 maxr 24
+6 52 19999 good 6667 bad 0 maxr 18
+18 52 19999 good 6667 bad 0 maxr 24
+18 52 19999 good 6666 bad 0 maxr 18
+12 38 19999 good 6666 bad 0 maxr 12
+24 56 19999 good 6666 bad 0 maxr 36
+24 43 19999 good 6666 bad 0 maxr 30
+TOTAL good 106661 bad 0

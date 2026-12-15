@@ -849,3 +849,459 @@ nest before popping (and with which (r, digits, front)). This is where the bad f
   (2 steps per 1-word, [0]^(2k) appended per digit 2k+1).
 - So the margin lemma becomes: Phi_W(P) + 2 > 2 (Phi_W_top(H) + 2) 2^(N+delta-m)  -- a comparison of the automaton on a
   list vs on its re-encoding. Next: get exact (H, P, m, N, delta) at real last stretches and test this identity.
+
+## Session 14o: margin bookkeeping, and depth-2 overflow on synthetic starts (`marg4.py`, `marg5.py`, `ma1-5.py` in closure/)
+- marg5.py logs every top count (PURE) and every depth-1 fuel stretch (XRUN, c >= 20) with exact T = top_pure time of the inner list.
+  Every XRUN that stays depth 1 spends exactly u = 2c.
+- **Exact block law:** the block a top count appends is B = Φ(R minus its trailing 0), R = the count's input list. E.g. 1_2_2_2 cycle 2:
+  R = P·1^m·2·0, m = 58265749, Φ(P·2)+2 = 593037436 = 4·148259359, so B = 148259359·2^(m+2) − 2 by the doubling corollary. Exact match.
+- **Inner side:** the next stretch's inner list is P_in·1^(m+1)·2, so T = (Φ(P_in·2)+2)·2^(m+1) − 2 (4049648680·2^(m+1) − 2, exact).
+  So each last-stretch margin is a comparison of Φ of two finite heads, with a structural exponent offset.
+- **Margin table, log2(T/2c), 6 synthetic starts go(12,[9][5][1]^a[5][1]^b[5][1]^c[3][1]^d):**
+  round 1 slots: 2.72 / 4.20 / 2.77; round 2: 5.5 / 5.1 / 0.65; round 3: 9.6 / 7.27 / 3.83 / 0.61 (starts 1222, 1232, 1324).
+  Starts 2113 and 2222: round 3 = 8.79 / 6.44 / 3.00 / **−0.27**. The inner list finishes inside the budget, so there is a depth-2
+  overflow (thousands of r=24 inner events; the cycle times out). Start 3221 (r=33/42 regime) has 0.13 in round 2 and 0.84 in round 3.
+- **Uniform shift:** within a round, the 2113/2222 margins sit ~0.83 bits below the 1222 ones in *every* slot, so one head-dependent
+  factor (the inner list's left part) shifts the whole round. Last-stretch margin = universal slot constant + log2(head factor ratio).
+- Consistent with 13e/13f: the real run's last-stretch margins are 0.64 / 0.66 / 0.62 bits (ratios 1.56 / 1.58 / 1.54), with no
+  universal inequality behind them. Plausible starts of the same shape do overflow. **So any proof must track the real head exactly
+  (head churn). There is no automaton inequality valid for all heads.**
+
+## Session 14p: head churn is not finite-state in any usable sense (`hc1-3.py`, `gdeep.py` in closure/)
+- hc1: a single top count's output head (the front tokens before the first big block) does NOT depend on the big block sizes
+  (m+0..+11, +16..+128 all give the identical head 1^2 9 3^2 1^2 3 1^5 3^2 1 5).
+- hc2/hc3: a whole round's head DOES. Perturbing the second-to-last block m by 1, 2, 3 or 2^j (j up to 25) changes the next head
+  and even the next r (18 -> 12/24/36/48/54). There is no "m mod 2^k" cutoff. In the true system m is itself Φ of an earlier head,
+  so the per-round state is roughly a ~30-digit head plus the ~30-bit tower coefficients (148259359, 397919841, ...): finite but
+  astronomically large, and it looks chaotic. Eventual periodicity isn't checkable, and with a ~0.6-bit margin that has ~0.4-bit
+  noise (synthetic starts went to −0.27), depth-1-only may even fail later in the real run.
+- **Consequence: the margin route (prove depth 1 forever) is very likely a dead end.** Better target: a depth-agnostic invariant
+  (tape grammar G + the W parity induction), which needs no margins.
+- gdeep.py: a small deep-nesting start ('P',12,[1,1,1,1,3]+[1]^70), 40k macro steps, nests up to r=18, no stuck step.
+  One C state breaks the G1 sub-claim from proof_W ("a size-0 front followed by W1 then a full word never occurs"):
+  T = W3 W1 W2^6 W1 at r=3. The next steps are harmless (Dp -> W2 front -> Aw walks across the W2s and stops at W1 END),
+  so G1 has to be restated rather than proved as written.
+
+## Session 14q: depth-agnostic route, grammar at depth >= 2 (`gdeep3/4/5.py` in closure/)
+Target now: no "stay at depth 1" claim. Invariant = tape grammar + the W parity induction, valid at any nest depth.
+- gdeep3 (16 random deep-nesting P starts x 20k macro steps, 106,661 C states): 0 violations of the exact grammar
+  G = X·I | W1·I | W2·E | W2·H·I | W0·(W1 E | W2 I), I = ((W2)* W1)* E (sizes mod 3).
+- gdeep4 (40 more starts, 200k C states, up to 3 nest levels seen as W1 blocks): 0 G violations, and 0 W violations
+  (every X-front C state has Φ odd, i.e. the digits end in 0 1^t).
+- gdeep5 (session-5 family [1]^a d [1]^b, r in 6/12/18, a<=8, d in 3/5/7, 432 starts x 3k steps): only a=4, d=3, b>=65 at r=12
+  leaves G, always at macro step 673/676:
+    W0 W1 W2^k W1 E  (a W0 front directly on a level-end W1), then Dp merges them into a W2 front: W2 W2^k W1 E.
+  The walker then crosses every W2 and stops at the base W1 END (aw end rule). Harmless here, and still no W violation.
+- What G must become: allow W0·I and W2·(W2)* W1 E (fronts that merge down to the base). The dangerous version would be the
+  same merge with >=2 levels left below. Then the walker (Aw) faces a level-end W1 followed by a full word: the "bare route from Aw",
+  which Lemma Y/S2 currently exclude. Note that crossing any word of size 3k+2 with k >= 1 appends [0]^(2k) 1, so the
+  digits end in 0 1^t and Φ is odd (safe). Only a walk across size-2 words only keeps the old parity. So even that case reduces to a
+  parity fact, not a margin.
+- Next: (1) a targeted search for a W0 front on a level-end W1 with >= 2 levels below (start from gdeep5 family, more steps,
+  more a/d), (2) restate G1/S2 to "bare route from Aw only after crossing a size>=5 word", and check it on data.
+
+## Session 14r: W without the grammar; the one dangerous shape (`wcheck.py`, `danger.py` in closure/)
+- wcheck.py on 1,245 crafted starts (the 14b crafted2 grid, which mostly LEAVES grammar G; the 14e bad frames; the session-5
+  [1]^a d [1]^b family): 52,537 X-front C states, **0 W violations, 0 halts**. All 49,109 bare-route turnarounds are
+  PC right after an Xw-made F_0 front, with Φ odd. So W/S2 hold even where G fails, and G is stronger than needed.
+- Producer check, by reading macro.py: a C front "W1 followed by a full word" (bare route straight from PC) can only be made by Xw (k=0).
+  P gives W1+blank. Dp gives '0010'+T[1:] = a merged W_{n+1} (n>=1), or W1+blank, or W1+half word. Yg gives a front of size >=2 or X.
+  The Aw end rules give W3 / W_{>=2} / W1+blank. So S2 can only fail through the **Aw bare route**: a walker that crossed front words of
+  size = 2 mod 3 and then faces an interior level-end W1 with more tape behind it.
+- Parity of the Aw bare route: crossing a word of size 3k+2 with k>=1 appends [0]^(2k) 1, so Φ is odd (safe). Only crossings of words
+  of size exactly 2 keep the PC parity.
+- danger.py: crafted T = W3 W1 W2^a W1 (levels...) W1. Then Dp merges W3+W1 into a size-2 front, Aw crosses the size-2 words and
+  bare-routes at the next level-end with Φ EVEN. That happened 357 times and gave 450 W violations, but no halt within 6k macro steps.
+  So the danger is real at the W level.
+- **The whole remaining gap is now one structural lemma:** a size-0 front (W3 from Xw on X_2, i.e. a Y that hit a level-end
+  F-word W_{3k+1}, k>=1) is never directly followed by another level-end F-word that still has tape behind it.
+  Equivalently: no two adjacent level-end words in T except at the bottom. Adjacent level-ends need a level whose pushed
+  W2 run was empty, i.e. a nest with <= 1 digit. That matches session 3's "link 1" (nest from X with <= 1 digit at depth >= 2).
+- Next: prove "every nest that pushes a level (not the outermost) has >= 2 digits" or find where empty runs come from;
+  check on data that adjacent level-ends occur only at the bottom (base W1 E).
+
+## Session 14s: hunting the dangerous shape (`nestlog.py`, `hunt3.py`, `hunt3b.py`, `hunt4.py` in closure/)
+- nestlog (150 random all-odd starts with 1-40 digits, r in 6..30, plus the 72-start session-5 family, 6k macro steps each):
+  nests with live levels underneath: 49, all with >= 5 digits, at fronts W1 (38) or level-end words W4/W7/W10 (11; these are the
+  "nest exactly when the frame runs out" events). <= 1-digit nests: 4, all with only the base underneath (harmless).
+- hunt3b: every P start with r in {6,12,18,24} and 1-3 digits from {0,1,2,3,5,7,9,11} (2,336 starts x 1.5k steps):
+  no W violation, no X-front nest, no danger shape, no halt.
+- hunt4: 120 two-defect starts [1]^a d1 [1]^b d2 [1]^c (5k steps): 0 W violations, 0 halts. Danger detector hits only
+  W0 W1 W1 E / W0 W1 (W2)* W1 E (base directly below), again only in the [1]^4 3 ... r=12 family at macro step 673. There are 36 more
+  W0·W1·base states, all harmless.
+- Mechanism (by hand, partly): adjacent level-ends above the base need a level that nests when its front is its LAST run word
+  (or its level-end) AND a parent that did the same. That's two exact-exhaustion coincidences in consecutive levels.
+  One exhaustion nest happens naturally (quick-nest law at L = n_j - 1; the W4/W7/W10-front nests above). Two in a row: never seen.
+- So the remaining lemma is an exact-coincidence exclusion, a different kind of claim from the tower-margin inequality (14o/14p). An
+  equality can in principle be ruled out by a congruence (like Lemma P rules out wraps by parity). Next: write the
+  exhaustion-nest condition as an equation in the process-P picture (session 5: every level = counter from (3,[0]^(2j+1)),
+  2 steps/word, appends [0]^(2k) per word 3k+2) and look for a mod-2/mod-3 obstruction to the double coincidence.
+
+## Session 14t: double exhaustion exists; W breaks, still no halt (`dbl*.py`, `dx*.txt` in closure/)
+- Process-P model (pp.run), exhaustive frames L<=12 (70k): nests only ever at phase X (W holds), exhaustion nests only quick ones.
+- dbl2/3: truncating a frame at its overflow word forces an exhaustion nest. Among 3.7k children of such nests, 18 also nest exactly at
+  their own frame end (**double exhaustion**). Frames: m=3 (j=1) with run W5 W2^19 / W2^20, or W8 W2^39, or 0^4 W5 W2^63, m=7 ...
+- dbl5: these frames as full-model C(12, 1·digits, T) with 1-3 extra levels underneath: **parity W breaks** (12 X-fronts with even Φ,
+  via Dp -> size-2 front -> Aw bare route, exactly as predicted in 14r). All 4 breaking setups are the session-5 shape
+  [1]^5 3 [1]^63/64 at r=12 on top of T = W1 W2^3 W1 W2^2 W1 or W1 W1 W2^4 W1.
+- Raw TM on those 4 tapes (c/tmrun, checked against the known 161-step halt): **running after 6·10^10 steps, no halt**.
+- So the danger chain has at least 3 independent coincidence layers: exhaustion nest -> double exhaustion -> W break ->
+  (still needed) an r = 0 mod 6 wrap at the bad X-front, plus the rest of the session-3 chain. The "no adjacent level-ends" lemma is
+  false for crafted-but-plausible tapes, and W is stronger than non-halting needs.
+- Verdict: no local or structural lemma closes it. Every layer is a timing coincidence, so a proof still needs reachability
+  information about the actual run (back to the tower-scale trajectory). The real run (cycles 0-12) shows none of the layers:
+  no depth-2 nest at all.
+
+## Session 14u: congruence angle (`cong1.py`, `cong2.py` in closure/)
+- 2-adic part, a clean structural fact: for every tower-scale stretch (6 synthetic starts, 3 rounds), T = A·2^E − 2 and 2c = A'·2^E' − 8
+  (or −10), so T − 2c ≡ 6 or 8 (mod 2^min(E,E')). Hence an overflow can land within a few steps of the frame end only if
+  T − 2c is literally 6 or 8, i.e. only if the leading terms are EXACTLY equal: A·2^E = A'·2^E'.
+  Every near-miss short of an exact equality is ruled out (the gap is >= 2^E − 8, astronomically large).
+- That remaining equality is an exact identity between two head-derived integers, odd(Φ(P_in·2)+2) = odd(top coefficient), with
+  matching 2-adic shifts. Data: shifts are +1/+2/−3/−4/−5 (never 0), and the odd parts mod 3 and mod 9 vary with the start.
+  No fixed residue forbids equality. The 2-adic shift comes from head valuations, which churn.
+- So congruences kill all approximate coincidences at tower scale, but not the exact ones. Excluding those needs the two leading
+  coefficients' ratio to never be exactly a power of 2. That's a much weaker claim than a margin (the real ratio sits at 1.54-1.58),
+  but it's still a statement about the churning heads for all future rounds. Non-tower (small) levels have no 2-adic slack at all
+  and would need the finite level laws (quick-nest etc.) instead.
+
+## Session 14v: tower-scale exhaustion nests are ruled out 2-adically (`win.py`, `cong3.py` in closure/)
+- **Danger window, calibrated in the symbolic model (win.py):** take a real XRUN state (inner list R, T = 766885598) with frame
+  F = [[2,n],[1,1]] and vary c = n−1 so that T − 2c runs from −12 to 12:
+    T − 2c >= 4 : the level ends with no nest (Q1, frame used up), safe
+    T − 2c = 2  : nest at X with F = [[1,1]]  (front = level-end word: the exhaustion nest)
+    T − 2c = 0  : nest at X with F = [[2,1],[1,1]] (one run word left: the adjacency-making nest)
+    T − 2c < 0  : overflow mid-frame (ordinary deeper nest)
+  So the dangerous events are exactly T − 2c ∈ {0, 2}.
+- **2-adic fact:** for every tower-scale stretch, T − 2c ≡ 6 or 8 (mod 2^8, and by construction mod 2^min(E,E')):
+  T = (Φ(P_in·2)+2)·2^M − 2 ≡ −2 (doubling law, inner list ends 1^M 2), or T ≡ 0 with 2c ≡ −6 in the deep r=24 stretches;
+  c = (top block) − 4/−5, with block = Φ(..1^m 2) ≡ −2, so 2c ≡ −8/−10.
+  Data: 38,822 tower-scale stretches over 6 starts (incl. ~38.8k deep r=24 stretches in the overflowing starts 2113/2222):
+  residue 6 or 8 every time, never a small |T − 2c|.
+- **Consequence:** at tower scale an exhaustion nest is impossible by a congruence alone. No margin is needed, and nothing about
+  the head ratio (14u over-complicated this: equality of leading terms only matters for T − 2c ∈ {6,8}, which is outside the window).
+- Left to make it a proof: (a) prove the residues (doubling law plus exact XRUN/F bookkeeping offsets, both mechanical);
+  (b) old-block stretches (c = earlier, non-tower block sizes) have big, growing margins (2.7 -> 5.1 -> 7.3 bits...), which still
+  needs an argument; (c) levels spawned by mid-frame overflows: show their stretches are tower-scale too (same 2-adic form) or
+  covered by the finite quick-nest/pop laws; (d) the finite prefix of the real run is covered by exact simulation (cycles 0-12).
+
+## OPEN IDEA (parked, 14v): what blocks the halt after a W break
+- The 4 crafted tapes in closure/dx0-3.txt (session-5 shape [1]^5 3 [1]^63/64 at r=12 on extra levels) break W
+  (X-fronts with even Φ) but the raw TM runs 6·10^10 steps without halting. So some later link of the session-3 halting chain
+  (r = 0 mod 6 wrap at the bad X-front -> parks -> Y'0' bump -> J/L tokens -> X eats L) is failing there. If that link has a simple
+  local invariant (e.g. r mod 6 at bad X-fronts, or a park-pattern parity), non-halting could skip W and the coincidence analysis.
+- To do: trace those runs in the macro model past each W break and see which link fails, and why.
+
+## Session 14w: residue case table (`cong4.py`) + CORRECTION to 14v's count
+- CORRECTION: of the "38,822 tower-scale stretches" in 14v, 38,788 are one degenerate state repeated in the overflowing starts
+  2113/2222 (r=24, inner list all odd, so T = 0: an immediate overflow, i.e. a mid-frame nest; the cycle then loops and times out).
+  The genuine tower-scale stretches number **36**: 6 starts x 3 rounds x 2.
+- They fall into exactly 2 local classes (r = 3, F = [(2,B), (1,1)] or with extra levels):
+    A: inner list Q·1^M·[2]          T ≡ −2, c ≡ −4  -> T − 2c ≡ 6   (18 cases)
+    B: inner list Q·1^M·[0]^2·[2]    T ≡ −2, c ≡ −5  -> T − 2c ≡ 8   (18 cases)
+  T ≡ −2 in both, from the general affine law Φ(Q 1^M S) = (Φ(Q S) + c_S)·2^M − c_S with c_(2) = c_(0,0,2) = 2.
+  c = (top block) − 4/−5 with the block ≡ −2. The offsets −2/−3 are words used by edge steps between the top count and the stretch (still to trace).
+- The degenerate r=24 state needs its own look: is it a real rule-level cycle, or a simulator artifact?
+
+## Session 14x: residue bookkeeping traced; simulator bug; depth-2 breaks the clean picture (`trace_c.py`, `fixrun.py`, `deep.py`)
+- trace_c (start 1222, cycle 2, rule by rule): the top count leaves the block [1]^B, B ≡ −2. The nest turns each top digit 1 into one
+  W2 fuel word, so the fuel count is B. The Y right before the stretch eats one word (count B−1), and XRUN takes c = count − 1 = B − 2 ≡ −4 (class A).
+  Class B eats one more word (−5). The inner list at that moment ends 0^2 1^M 2 with M = previous block + 1, so T ≡ −2 mod 2^M.
+  So the class-A/B residues are explained by the proved doubling law plus 1-2 words of edge bookkeeping.
+- **Simulator bug (affects 14o):** in the overflowing starts 2113/2222, the "thousands of r=24 inner events" were symmac.batch returning
+  XRUN with u = 0 forever (inner list already all odd), not real dynamics. Patched (return None when u == 0): fixrun.py / deep.py.
+- deep.py (2113 with the patch, continuing through inner nests): round-3 last stretch overflows mid-frame (OVF, residue 6), giving a
+  depth-2 nest at r=24. Inside depth 2: stretches with tower c have residues 8, 8, and then **4**, a new class, outside {6,8}.
+  4 is still outside the depth-1 danger window {0,2}, but the window has only been calibrated at depth 1. Right after that the depth-2
+  counter has a digit whose VALUE is a tower number (from Dp-half "+2 per word" over a tower-long run). run_budget can't handle it,
+  so the simulation stops there.
+- Status: the 2-adic exclusion is solid for depth-1 last stretches (classes A/B). At depth >= 2 new residue classes and new shapes
+  (tower-valued digits) appear, so the case table isn't closed. Overflowing starts are synthetic; the real run has no depth-2 so far.
+  Next options: (1) restrict the proof to "depth 1 forever" for the real run, where the 2-adic lemma covers exhaustion but negative
+  margins (mid-frame overflow) still need excluding, which is the margin problem again; or (2) extend the simulator to tower-valued digits
+  and catalogue depth-2 residue classes plus their windows.
+
+## Session 14y: tower-valued digits; a residue-2 class shows up (`zext.py`, `deep2.py` in closure/)
+- zext.py: closed-form extrapolation for long non-1 runs (mainly 0-runs from expanding a tower-valued digit). Fit
+  v(h) = a + b·h + C·2^h with h = n/2 at the matching parity, digits allowed to grow linearly. Tower-safe arithmetic (no Fractions;
+  /4 done as two exact halvings). Check vs the proved rlexact.rproc: 153/153 exact on runs of 40-1500. About half the shapes don't fit
+  this form and fall back.
+- deep2.py on start 2113 (patched batch + zext + top-count path accepting tower digits) gets further: the round-3 last stretch
+  overflows mid-frame (residue 6, OVF), giving a depth-2 nest at r=24. Its stretches have residues 8, 8, 4. Depth 2 ends; next comes a top-level N at
+  r=30. That nest's stretches: 140 (non-tower), 8, 8, and then **2** (full, i.e. T > 2c by a huge amount, so safe this time).
+- **So residue class 2 is reachable** (in this synthetic start, after a depth-2 episode). For a residue-2 stretch, T − 2c = 2 (the
+  exhaustion nest) is NOT excluded 2-adically; it needs exact equality of the leading terms, the head-coefficient question of 14u.
+  So the 2-adic argument alone does not close the general case. It does close every stretch in classes 4/6/8.
+- Next wall: symmac.walk can't handle a fuel token whose kind is tower-valued (a word W_{3k+2} with k a tower, from a tower digit).
+- Real run: still no depth-2 episode through cycle 12, and all its last stretches are class A/B (6/8).
+
+## Session 14z: the residue-2 class; idea 2 answered (`deep3.py`, `deep3.pkl`, `idea2.py` in closure/)
+- deep3 (2113 with full stretch logging, 18 stretches): residue sequence 198 232 6 | 152 8 6 | 76 8 8 6(OVF) | 140 8 8 4 | 140 8 8 2.
+  * residue 4 (stretch 13) and residue 2 (stretch 17): the inner list ends 2^2 1^H 2 0^2 1^H 2, so T ≡ −2 as usual, but c ≡ −3 resp. −2:
+    the fuel holds a word of tower-valued kind D (from a tower digit), so the edge bookkeeping eats fewer words before the stretch.
+  * leading terms: same leading exponent (difference 0) in both, coefficients 36879300075 vs 11109938907 (ratio 3.32) and
+    88418907627 vs 11109938907 (ratio 7.96). So no tie, and T − 2c is astronomically large: safe.
+  * The 2c coefficient 11109938907 is exactly the T coefficient of the depth-1 last stretch that overflowed (14o, stretch 14).
+    Blocks made by one level feed the next level's budget, so tie conditions link coefficients across levels.
+- So for class-2 stretches, danger needs an exact tie of two ~35-bit integers (Φ-derived coefficients, same exponent). Only classes
+  4/6/8 are excluded unconditionally.
+- **Idea 2 answered:** in the 4 W-breaking crafted tapes (dx0-3), every bad X-front (even Φ) has Φ ≈ 5.9·10^21 or 1.2·10^22, because a digit
+  of value 129/131 sits in the list, built by Dp-half "+2 per word" over a 63-word run. The bad parity heals within 2-4 X-fronts,
+  since a zero-append flips Φ odd again. A halt would need Φ to count all the way to 0 at an X-front before the next append. So a W break is
+  transient: the real invariant is "W, or Φ much larger than the time until the next zero-append". That's a quantitative but plausibly
+  local statement, possible future direction.
+
+## Session 15a: self-healing parity is false for crafted tapes; X-front nests still don't halt (`heal*.py`, `xn0-10.txt` in closure/)
+- heal.py (300 danger.py-style crafted tapes + the 4 dx tapes): 337 parity breaks. Φ at a break can be 0 (wrap right there), 236 breaks
+  never heal within the run, and 23 wraps land on X-fronts. So "W or Φ >> time to next append" is false for crafted tapes.
+- heal2: 11 crafted tapes reach an actual X-front NEST (all digits odd, r = 0 mod 6, X front). X-front nest digit lists: [5,1,1,1,1],
+  [9,1,1,1], [1,3,1,1,1,1], [1,3,3,1,1], [1] (r=30), ... Exported as raw tapes xn0-10.txt.
+- Raw TM (c/tmrun) on all 11: **running after 2·10^10 steps each, no halt.**
+- heal3: after each X-front nest the macro model leaves its rule set exactly once (Y facing 011..., PC facing 0011.../1010...).
+  The raw fallback handles it, and it produces a Yg with r != 3 (r = 6/12/18/24/30, digits like (5,1,1), (1,3,1), (1,)) and R starting
+  0100/0101. The halting family needs Yg(r in {6,12}, digits EXACTLY [0,1] or [0,1,1], R = 0110...) (13m). None of these match:
+  the digit lists are too long or start odd, and R has the wrong prefix.
+- So after W there are still >= 2 independent layers: digit list [0,1]/[0,1,1] at the post-nest Yg, plus R = 0110. These are session 3's
+  "link 1" (nest with <= 1 digit) and later links.
+- Most promising next direction: **backward analysis from the halting family at the macro level**. Enumerate macro predecessors of
+  Yg(6|12, [0,1]|[0,1,1], 0110...), iterate a few levels, and see whether the backward set needs something provably absent, e.g. a
+  1-digit all-odd list at an X-front with a specific tape. That would be a local proof that skips W and all coincidence analysis.
+
+## session 15b — backward analysis from halting family
+- halting chain re-derived: every path to halt passes through a C state with a tiny digit list (<=2 digits) at an X-front nest.
+- clos/tiny.py census (240 runs): tiny lists inside nested levels occur ONLY within 20 sweeps of a level start (start/deep/W1 60, start/deep/X 29, top 46, later/deep 0).
+- clos/lstart.py: enumerated 50,274 level-start contexts (j=0..2, odd-digit lists len<=2 over {1,3,5,7}, 1-3 words sizes {1,2,3,4,5,7,8}+base, X-front variant), 300 full-model steps each: all 'ok', 0 halts.
+- proof skeleton: (A) tiny lists only arise in a level's start phase [UNPROVEN, empirical]; (B) level-start phase depends only on bounded local context [UNPROVEN: far-tape independence]; (C) finite check of all local contexts [done for the enumerated box].
+
+## session 15c — lemma A (tiny lists only at level starts)
+- C-step length law (macro.py rules): b=0 branch ΔL_C = -1 + 2Σk; b≠0 branch ΔL_C = 1 + 2i + 2Σk (k = halves of trailing odd digits, i=(b-2)/2); left-end rules give ΔL ≥ -1 or a level reset (Yg r=3).
+  Word phase (PC/Aw/Dp/Yg/Xw/Q/P) never removes digits.
+- A1 (PROVED modulo gap fallbacks): ΔL = -1 per C-to-C cycle iff b=0, all trailing odds are 1, and the word phase adds nothing. Afterwards the tail is [a+2] 1^m, so the next cycle has ΔL ≥ +1.
+  Hence within a level L ≥ (running max) - 1 (drawdown ≤ 1). Confirmed on 167 levels (lenev4.py) and 158 levels (lenev2.py: never two drops in a row).
+- Corollary: a level starting with [0]^(2j+1), j≥2, never has a tiny list (≤2 digits). Once any level's list hits 4 digits it never gets tiny again in that level.
+- abstract bounce search (bounce.py, bounce2.py): the rules alone (arbitrary appends) allow staying short forever, so A2 needs the tape ahead.
+- A2 finite tree check (a2tree.py, a2tree2.py): level start C(3,[0]^(2j+1), X(h) + tokens), j∈{0,1}, h=0..15, tokens W1..W15 and X0..X5, expanded DFS until the list reaches ≥4 digits without the run peeking past the prefix (14-char lookahead margin).
+  ALL branches decided 'ok', 0 halts, 0 exceptions; max depth 7 tokens (j=1, h=0).
+- caveats:
+  (1) gap fallbacks (raw TM) occur: 'Y 011xxx', 'Aw T=010..', 'Aw T=1100', 'PC T=0011', 'PC T=1010'. Observed ΔL ≥ 0 across each (gapd.py), but these must be promoted to proven macro rules.
+  (2) word sizes and h are bounded (≤15) in the tree check; a symbolic n = 3q+r version is needed for a real proof.
+  (3) it assumes the tape ahead at a level start parses as X(h) + W/X tokens (G grammar / S1).
+
+## session 15d — gap fallbacks (raw-TM steps outside the macro rules)
+- gapx.py: every gap is tiny: ≤19 TM steps, reaches ≤5 cells left (inside the fixed kind suffix, no digit cells), ≤10 cells into T.
+- gapnat.py: 100 natural runs from P starts: 0 gaps, 0 S1 violations. Gaps only come from crafted/post-X-front-nest tapes.
+- gapall.py (all 12-bit windows): arbitrary windows can halt, so we must restrict to windows that can actually occur.
+- gaps1/gaps2.py: every S1-legal C front (fronts '0010110'+no11 or '00'+no11 of length 20/22/24), walked to the next C, with tails incl. all-odd r=6,9,12 (and an empty list):
+  0 halts, 0 exceptions; every gap leaves the existing digits untouched and only appends (ΔL ≥ 0).
+  ⇒ A1 (drawdown ≤ 1) holds including gaps on S1-legal tapes.
+- gaps3/4.py: one buried X inserted anywhere (14,184 fronts), multi-sweep: 0 halts. New gaps PC·0011 (last digit d→d−1, ΔL=0) and PC·1010 (odd last digit −1, appends zeros) MODIFY digits.
+- gaps5.py: drawdown ≤ 1 still holds with a single buried X; drawdown −2 occurs (534 cases, none tiny) only for front X immediately followed by a second X.
+  ⇒ A1 needs a patch for post-X-front-nest levels: handled by tree check v3 (a2tree3.py: run until all buried X are consumed, require L≥4 then).
+- symbolic sizes: for word sizes n≥8 (and half-words h≥6), processing the word appends ≥4 zeros, so L≥4 right at that state. The tree checks with sizes ≤15 cover all residues mod 3 twice above that threshold.
+- a2tree3.py (post-nest level starts: X(h) + one buried X + words; W1..9, X0..2, h<7; ran 580 s before timeout): ~7M branches, 0 halts, 0 exceptions,
+  BUT ~25% hit the depth cap of 9 tokens (e.g. X1 W7 W8 W8 W8 W9 ...). That's suspicious, since big words should give L≥4 at once; the verdict/consumption logic probably has a bug (special Aw rule eats a whole word).
+  Its 'tiny_with_buriedX' stat is meaningless (it counts the start list itself). TODO: debug the verdict, then rerun.
+
+## session 15e — post-nest tree check fixed; pump lemma
+- a2tree3 bug: the verdict only accepted at C states, so one long Aw sweep that crossed the prefix end looked 'need'. Fix: accept at ANY state with L≥4 once the buried X is consumed (L only grows within a sweep, so the next C has L≥4 too).
+- remaining undecided branches were a real PUMP. Proved from the macro rules (symbolic m, any prefix Y):
+    C(Y+[m,0], W3·W2·R)  →  C(Y+[m+2,0], W3·R)      (C-step b=0 merge, then PC on W3 → Dp adds [0], Dp regenerates W3 from the W2)
+  With Y nonempty the list stays at len(Y)+2 ≥ 3 at C (not tiny). With Y = [] it's [m,0] = 2 digits = TINY but not all-odd (no nest) while the pump runs. Not seen reached in the trees, but it's a hole to close.
+- a2tree4.py (W2-runs as block tokens R_k, k=3..10, ≤2 single W2s in a row):
+  * one buried X, words ≤12, X0..3, h<10, j∈{0,1}: ~87k branches, ALL decided ok, 0 halts, 0 exceptions (t4a.txt)
+  * two buried X, words ≤8, X0..1, h<7: ~1.07M branches, 0 halts; 520 hit the depth cap of 14 (j=1,h=0, long W1 runs) (t4b.txt)
+  * those leftovers rerun with words ≤3, X0..1, cap 18: 245k branches, all decided, 0 halts (max depth 17)
+- patched A1: drawdown ≤ 1 holds on S1-legal tape. Post-nest windows (until every buried X is consumed) are covered by the tree check, which ends with L≥4 and no halt; after that A1 applies again ⇒ no tiny list until the next level reset.
+- open holes: symbolic sizes (n, h, k large); the Y=[] pump; ≥3 buried X's; the 'rest of tape is S1-legal after the window' assumption; the depth-capped 2-X branches with larger words.
+
+## session 15f — the Y-empty pump [m,0]
+- Entry analysis (macro rules): a C-step output of length 1 comes only from [a,0] → [a+2] (the pump itself), from [0,1] → [1] via the b=0, Y=[] left-end rule (r+6), or from a gap.
+  So outside gaps, the tiny pump C([m,0], W3·W2·R) can only be ENTERED from C([0,1], W3·W2·…), and [0,1] is exactly a halting-family list.
+- pumpreach.py: over the whole one-buried-X tree (a2tree4 12 4 10 1 14), C([m,0]) facing W3·00… was reached 0 times. (Only [0,2] facing W3 shows up: b=2, not the pump.)
+  Tiny C lists in those trees: 14,769 empty, 14,790 one-digit, 15,225 two-digit all-odd, 76,744 two-digit mixed. All of them are inside level-start/post-nest windows, with 0 halts.
+- pumpx2.py (exits of the pump: C([m,0], W3·R), R = token trees with W2-run blocks, ≤1 X, cap 10): m∈{0..5}, r∈{3,9}, ~1.87M branches per (m,r) before the 590 s timeout: 0 halts, 0 exceptions.
+  Verdict counts are identical for every m ≥ 1, i.e. m is irrelevant. ~2.7% hit the cap on long W1 runs; a trace shows they just grow (a second pump [25,k,0] on W2, then the list explodes to 9+ digits).
+- status: the Y-empty pump is unreached in every check and harmless on exit. A proof still needs the "[0,1] never faces W3·W2" lemma, or the exit check made symbolic in m.
+
+## session 15g — the S1 ↔ W "loop", and tape-only invariants
+- Reread proof_W.md: S1 and W are a JOINT induction over time (a nest at an X-front at step t+1 needs W to fail at an X-front ≤ t). So it's not circular.
+  The genuine open input is S2, which reduces to grammar fact G1, which needs the tape grammar I. Sessions 13y–14b already showed that grammar+parity abstractions aren't inductive: spurious traces need small Φ at size-0 fronts, and the real blocker there is r mod 6.
+- New: tape-only invariants (no digit coupling), in s0.py, s0walk*.py, lk_learn.py, lk_close.py:
+  * S0 = (suffix of X)·(0|10|X)* is NOT closed: Dp/Yg/Aw rules shift a buried X into `0010101100…`, and gaps write `0010111…`.
+  * From all 27,483 S0-token C fronts (length 18 + base), walked ≤400 steps with 11 digit tails: T never contains `1111`, 0 halts, 0 exceptions.
+  * But "no 1111" is not an invariant by itself: started from ALL no-1111 strings, 18,496 runs halt (e.g. C(6,[],0011000…) → Yg facing 1000… halts).
+  * The learned 7-local language (factors of reachable C-state T's) grows to ALL strings under the one-cycle closure in 4 rounds, with halts.
+  ⇒ No local (k-testable) tape language works without coupling to (r, digits). Confirms 14b: the invariant must tie r mod 6 and the digit tail to the front of T.
+- Concrete next idea: extend gcheck4's abstract state (kind, Φ-class, explicit front tokens, tail state) with r mod 6 plus a flag "first digit is the only even one" (the left-end/+3/+6 cases), so the spurious "nest at size-0 front" traces get r=3 and die.
+- rfront.py (200 natural runs × 8000 macro steps, C states by front class × r mod 6): wraps only at F-class fronts (W≡1: 155 at r≡0, 123 at r≡3).
+  Size-0 fronts never occur. X-fronts: 5,485 at r≡3 and 30 at r≡0, all non-wrap. So r mod 6 alone doesn't block X-front nests in principle; Φ parity (W) is what does.
+  The coupled abstraction needs both r mod 6 AND Φ-class.
+
+## session 15h — trying to refine gcheck4 (Φ growth / X_{≡2} fronts)
+- gcheck4's spurious traces go: X-front (big Φ) → Xw → size-0 front W_c0 (Φ big even) → PC Φ=9 → Dp zero-append ("any odd") → C Φ=1 → … → X_{c2}-front with Φ=0, i.e. an X-front wrap.
+- Append-growth lemma Φ(S++A) ≥ 2Φ(S)+1 is FALSE: e.g. Φ([5,3,5,5,5,5,2,0]) = 608,549 but Φ(…+[0]) = 3, because Φ is time-to-next-wrap and a trailing [2,0,0] wraps in 3 steps. So Φ magnitude can't be carried through appends by a simple bound.
+- xj2.py, natural runs (160 × 8000 macro steps): 4,484 X-fronts created by Yg, ALL X_{≡0} (j ≡ 0 mod 3). X_{≡1}/X_{≡2} fronts never occur naturally, and neither do size-0 fronts (rfront.py).
+- xj3.py, crafted grammar-shaped tapes (400 × 4000): X_{≡1} 28 times, X_{≡2} ~220 times, with Φ as small as 1–4, including EVEN Φ (Φ=2 and 4 at r≡0 mod 6, i.e. W-breaking X-fronts), mostly within the first ~40 macro steps (crafted-start artifacts).
+  ⇒ any "Φ ≥ c at X_{≡2} fronts" lemma must use reachability, not just grammar + (r, Φ-class). Same conclusion as 14b.
+- Recommendation: the inductive invariant has to be the frame stack itself (each nest level = a frame created by (j, ks); 14b says pop digits depend only on (j, ks)).
+  Plan: (1) prove "X_{≢0} fronts only arise at a frame pop", (2) tabulate pop outcomes as a function of (j, ks) symbolically, (3) show the pop never produces an X_{≢0} front with Φ even / a G1 violation.
+
+## session 15i (overnight) — the A1 route as the main proof line
+- Decision: the frame-stack route (14c–14l) leads into the tower-scale margin problem, so the main line is now the A1 route.
+  It doesn't need W/S2/G1, only: (I) the tape is S1-legal after each post-nest window, (II) windows finite-checked, (III) A1 on S1 tapes.
+  Outline: closure/PROOF_OUTLINE_A1.md.
+- a2tree5.py = a2tree4 + "at window end the tape ahead is S1-legal (no 11 except a front X)". The first version checked at the NEXT C,
+  which blew up the tree (long sweeps never reach a C inside the prefix). It now checks at the acceptance state.
+  * one buried X, j∈{0,1}, words ≤12, X0..3, h<10: all branches ok, 0 S1bad, 0 halts (t5a.txt)
+  * a2tree5j.py, j∈{2,3}: never a tiny C list inside any window, all ok; counts identical for j=2 and j=3
+- period.py: for every decided leaf of the one-X tree (j∈{0,1}, h<6), shifting a big token's size by +3/+6/+30
+  (W_n n≥8, X_j j≥2, pump R_k k≥6) and h→h+3 (h≥3): 248k comparisons, the verdict NEVER changes. Strong evidence that the verdicts
+  are periodic in sizes mod 3 above small thresholds. Needs a proof (symbolic runs, cf. zext.py).
+
+## session 15j (overnight) — full A1 argument assembled; verify_all PASS
+- Write-up: closure/PROOF_OUTLINE_A1.md (argument + status tags + caveats). Verifier: closure/verify_all.py: all 7 checks PASS
+  (gap check on S1 fronts, windows j=0,1, windows j=2,3 never tiny, affine certs 1-2 axes, 3 axes, j axis, no nest inside windows).
+- Affine trajectory certificates (cert.py, certrun2/3.py, certj.py): sizes p+3t, t=0..4. Required: same verdict, and for t≥1 the same skeleton
+  with every count affine in t with slope ≥0 (pump lemma used as an acceleration for W2 runs; RLE groups only W2 runs).
+  48,880 leaves (1–3 axes: W n≥8, X j≥1, h≥3, R k≥3) + 4,906 leaves on the j axis: ALL pass.
+- nestin.py: 0 nests inside any window ⇒ ≤1 buried X at a time.
+- Initial segment: blank tape → C(3,[],"") → first nest at the 14th C (C(18,1^6) → Yg(3,[0]^5)); lists before it are tiny but at top level with no X-front; no halt.
+- The actual halting chain (traced): Yg(6,[0,1]) facing 0110 → gap → C(6,[0,1],0010111…) → PC(12,[1]) → Xw → C(12,[1],0011…) → nest at a 0011 front →
+  4 sweeps later Yg faces 1000… → HALT. Needs an F word right before an X (a `11` off the front), i.e. non-S1 tape: impossible outside windows,
+  and inside windows everything is concrete.
+- s1walk.py over ALL no-11 fronts: some (unreachable) windows such as `000101…` give digit-editing gaps and non-S1 outputs, so arbitrary no-11 tapes
+  are too broad. s1walk2.py over WORD-structured S1 fronts (≤4 words W1..W8 + base W1, optional front X0..X4; 28,086 fronts × 16 digit tails incl.
+  (6,[0,1]), (12,[0,1,1]); multi-sweep ≤400 steps): 0 halts, 0 digit-editing gaps, 0 non-S1 outputs, 0 exceptions. The only events are X-front nests (= windows).
+  ⇒ the outside-window invariant is "word-structured S1 tape" (F1 gives the word structure of the interior).
+- frontclose.py (front automaton): a C-state front = first 4 runs of T (Z=0-runs, A=(10)-runs, O=1-runs, sizes ≤14); continuation = 0–2 words from {W1,W2,W3,W4,W5,W8} + base W1;
+  14 digit tails incl. (6,[0,1]), (12,[0,1,1]). Seeds X_j·W2·W1 (j<5) and W_n·W2·W1 (n≤8). Iterate C→C until no new fronts.
+  Converges in 4 rounds to 70 fronts (they include the G-style W2·H_p fronts). Over 34,822 C→C transitions: 0 halts, 0 digit-editing gaps, 0 non-S1 outputs,
+  0 exceptions. 1,026 X-front nests (= windows). fronts.pkl saved.
+  ⇒ the outside-window regime is closed. (Caveat: the continuation sample is small and needs an F1-based argument that deeper words don't matter.)
+
+## session 15k (overnight) — digit-independence simplification; front closure + window↔front linkage
+- Observation: word-phase rules and gaps read only T (never digits). Outside windows the digits matter only for the C-step branch (PC vs. nest),
+  so the A1 bookkeeping is unnecessary. New assembly (PROOF_OUTLINE_A1.md §3b/§4): initial segment → closed front set outside windows →
+  every nest = a concrete window → windows end on a closed front → affine certificates for big sizes.
+- frontclose v2 (K=4 runs, continuations 0–2 words of size 1–13, cap 16): fixpoint 210 fronts in 3 rounds, ~500k transitions, 0 halts / 0 gapMOD / 0 notS1 / 0 EXC.
+- win2front.py: all 91,436 window leaves end on a front in the closed set.
+- a2tree6.py (= a2tree5 + half-word tokens H_p, p≤12, after W2): all ok, 0 halts.
+- Reproducibility fix: win2front used to overwrite extra_seeds.pkl (with an empty set when 0 NEW). The window-end seeds are now frozen in
+  extra_seeds_fixed.pkl (= the closed 210-front set), and win2front writes only extra_seeds_new.pkl. verify_all.py now has 10 steps.
+
+## session 15l (overnight) — closing the front-closure caveats
+- fcwide.py: front closure re-run with 2,161 digit tails (every r = 3..36 step 3 × every list of length 1–3 over digits 0–4, plus 300 random longer lists):
+  77M C→C transitions, 0 new fronts, 0 halts, 0 digit-editing gaps, 0 non-S1. So the closed set doesn't depend on the 14 sample tails.
+- Truncation: 31k transitions in frontclose were "truncated" (the sweep reached the last <14 cells). Cause: Aw absorbs every word with n ≡ 2 mod 3
+  and keeps going, so a sweep over all-≡2 words runs to the tape end (Aw → Q → P → C(…,'0010')). The real right end of M1's tape is always a word
+  followed by blanks (P gives T='0010'), so fcexact.py runs every case with the exact end and no truncation: all 538,020 cases (210 fronts × 183 conts × 14 tails)
+  reach the next C or an X-front nest, 0 new fronts, 0 halts, 0 capped.
+- fcperiod.py: word-size periodicity. For every closed front, continuation (0–2 words of size ≤13) and tail, shifting one front A-run or one continuation word
+  of size ≥9 by −3 gives the same macro-kind sequence and the same output front up to the class (exact for <3, else (big, k mod 3)): 801,696 comparisons, 0 mismatches.
+  So word sizes ≥ 9 behave like their −3 shift, and the size cap 13 covers every residue class twice.
+- Remaining [W] for front closure: (a) 2 continuation words suffice: a sweep either stops at the first word with n ≢ 2 (reading ≤ 10 cells past it, gap locality)
+  or absorbs ≡2 words without changing the rest of T, so a third word is never read before the next C except via absorption, which reduces to a shorter front;
+  (b) write the periodicity as a lemma from the rule guards (n mod 3, n > 1, h mod 3, gap reads ≤ 10 cells).
+- verify_all.py now has 13 steps.
+- Bug found and fixed: frontclose reads K from sys.argv[1], so scripts that import it with their own argv got the wrong front length
+  (fcexact3 with argv 3 → K=3 → spurious "new" 3-run fronts; fcperiod with "9 3" ran at K=9, which is only stricter). All importers now set fc.K=4.
+- fcexact3.py: continuations with 3 words (sizes 1–13, 6.9M transitions) and 4 words (sizes 1–8, 13.6M transitions), exact tape end: 0 new fronts, 0 halts.
+  With periodicity this is the computational form of "2 continuation words suffice". fcperiod re-run at K=4: 0 mismatches.
+
+## session 15m (overnight) — guard-safe affine certificates
+- Concern: an affine family with a growing field x(t) = x0 + s·t, s > 0, could flip a threshold guard (x ≥ c) after t = 4 even if t = 1..4 agree.
+- cert.py STRICT=1 adds, per line, guard-safety conditions on every growing field (r: s ≡ 0 mod 6 and r ≥ 9; digit values: s even; list length ≥ 4,
+  |pre| ≥ 3, last run of pre / last run of list ≥ 2 if growing; T word and A-run sizes: s ≡ 0 mod 3 and size ≥ 6, since gap look-ahead ≤ 10 cells;
+  0/1 runs ≥ 6; W2-run multiplicity ≥ 2). certrun2s/3s.py: grids t = 0..5, lines on t = 2..5, every other axis fixed at each of 0..5
+  (the old runs fixed other axes only at 1..4, so the other-axis-at-base families are now covered explicitly too).
+- First try with lines t = 1..4 failed only on the X axis: X_4 has an A-run of 4 < 6. With lines t = 2..5: ALL pass:
+  47,281 one/two-axis leaves, 1,599 three-axis leaves, j axis (4,906+ leaves). t = 0, 1 instances are direct simulations.
+- verify_all.py now has 17 steps.
+
+## session 15n (overnight) — gap locality correction + H-absorption lemma
+- realcheck.py: macro-simulating the real run from the blank tape (10,000 macro steps, 3,333 C states, L grows to 1,665): every C front is in the
+  closed set (after periodicity reduction). Only 1 nest in that stretch; the real run is very regular.
+- gaploc.py (instrumented gap resolution) over the exact closure: the claim "every gap ≤19 TM steps, ≤10 cells right" is FALSE.
+  All gaps met are Aw facing a half-word H_h = 0(10)^h. For h ≡ 0, 2 they are local; for h ≡ 1 the TM keeps sweeping:
+  it reads H_h, then every following word with size ≡ 2 mod 3, and stops ≤ 6 cells into the first word with size ≢ 2 (hsweep.py, all h ≤ 6,
+  1–4 words of sizes 1–7). Up to 111 steps / 82 cells in the closure sample.
+- hpump.py, H-absorption lemma (empirical, 1,800 tests, 0 failures): Aw(ds, H_h·W_a·R) with h ≡ 1 and a ≡ 2 (mod 3) gives the SAME r and output tape
+  as Aw(ds, H_h·R), with a block of 2(a div 3)+1 digits inserted into the list. So the long gap is an Aw-style absorption sweep, and the
+  "2 continuation words suffice" argument goes through: absorbed words leave the tape untouched and only add digits (which the outside-window
+  argument doesn't read). This lemma should be proved like the Aw rule (Lean), which would also remove the only non-local gap family.
+- Outline §0 corrected accordingly.
+- TM-level pieces of the H-absorption lemma (proved by exact segment walks; the head never leaves a segment to the left, and it arrives at the
+  segment's right end before reading past it, so each walk holds for any left and right context):
+  * state A over '00' → state C, writing '11'; C over '101010' → C, writing '011011'; C over '1010' → A, writing '0111'.
+    By induction on k, state A at the start of W_{3k+2} arrives in state A at the next cell after the word, writing '11'+('011011')^k+'0111'. This holds for ALL k
+    and does not depend on the left content, so the Aw rule's absorption step is valid behind any left context.
+  * state A over '0' → B, writing '1'; B over '101010' → B; B over '10' → A. So A at the start of H_{3k+1} arrives in state A at the next word.
+  * Hence in the long gap the rightward sweep is exactly H_{3k+1} followed by Aw-absorption of every ≡2 word, all k.
+  * Not proved yet: the stop at the first ≢2 word and the return trip leftward over the absorbed blocks (the head does come back over them, in state E).
+    Empirically (hpump.py) the result is just a digit-block insertion. Next step: a left-walk lemma for state E (or whatever the return state is) over the
+    written blocks '11(011011)^k0111'.
+
+## session 15o (overnight) — the non-local gap family is two provable macro rules
+- hrule_proof.py PROVES (exact segment walks + induction, independent of left/right context):
+  (H)  Aw(ds, H_{3m+1}·R) = Aw(ds+[1]+[0]^(2m−1), R) for m ≥ 1, because A over '0' → B ('1'), B over '101010' → B ('101101'), B over '10' → A ('11'),
+       and '0111'+'1'+('101101')^m+'11' = enc([1]+[0]^(2m−1))+'0111'.
+  (H1) Aw(ds, H_1·W_{3k+2}·R) = Aw(ds+[2]+[0]^(2k), R) for k ≥ 0, because A over '010' → A ('111'), then A over W_{3k+2} → A ('11'+('011011')^k+'0111'),
+       and '0111'+'111'+'11'+('011011')^k+'0111' = enc([2]+[0]^(2k))+'0111'.
+  Raw-TM cross-check: 2,712 random instances, 0 mismatches. (So the "long gap" was just the TM passing through an Aw state whose left encoding
+  becomes valid only after the half-word is absorbed.)
+- macro2.py = macro.step + (H) + (H1). With it, the gaps left in the exact closure (3 words, sizes ≤ 8) are only Aw at H_h with h ≡ 0 (reads ≤ 3 cells past
+  the half-word) and Aw at H_1 followed by a word ≢ 2 (passes that word by the same periodic walks, then ≤ 3 cells). Max 43 TM steps, linear in h.
+  So every remaining gap = periodic segment walks + ≤ 3–4 cells of local behavior, which is the theoretical reason behind fcperiod's periodicity.
+- verify_all.py: 18 steps.
+
+## session 15p (overnight) — everything re-checked with the (H)/(H1) rules in the macro step
+- m2run.py runs any check with macro2.step. All pass: windows a2tree5/5j/6, nestin (0 nests), win2front (0 new fronts), fcexact, fcexact3 (3 words),
+  fcperiod (0 mismatches). So the gap-locality premise used in §3c now holds inside windows too.
+- Strict affine certificates under macro2 needed one more proved acceleration: Aw(ds, W2^k·R) → Aw(ds+[1]^k, R) (the Lean Aw rule for n=2, iterated;
+  cert.aw_accel, checked against iterated steps). Then ALL pass: 51,690 one/two-axis leaves, 1,791 three-axis leaves, j axis.
+  (The leaf sets are a bit larger than under macro.step because the tree's look-ahead bookkeeping depends on step granularity.)
+- verify_all.py: 23 steps (macro2 variants added).
+
+## session 15q — independent raw-TM cross-checks
+- rawcross.py: own TM simulator (transition table only, no macro code). For ALL 91,424 window leaves (j = 0..2, h < 6), every macro C state of the
+  trajectory appears in order as an exact raw configuration (left encoding, head, whole tape to the right); 0 raw halts. 31 s.
+- rawcross2.py: same for every case of the exact front closure (210 fronts × 183 continuations × 14 tails): 530,883 C→C transitions reproduced exactly,
+  7,137 nest cases; 0 raw halts.
+- So the window and closure checks don't rest on the macro rules' correctness (only on the raw simulator, ~15 lines). verify_all.py: 25 steps.
+
+## session 15r — FILL convention
+- fillcheck.py: every window leaf (all 91k, j ≤ 2, h < 6) re-run with 6 continuations after the prefix (W1^4, W2^5, W5W3W7, H_4·W1², W13·W1, W4·W2³·W1):
+  same verdict and the same macro trajectory up to the final (verdict) state. Only the final sweep can run into the continuation (an Aw sweep over W2's),
+  which changes how many 1-digits get absorbed and the tape after it, but not the verdict.
+- A continuation containing an X (a 2nd X) does flip verdicts to S1bad, as expected; it's not a legal continuation (≤ 1 buried X, nestin).
+- End fronts: the tape after any window is front + words + final W1 (the last word of T is always the W1 made by P, since words change only at the front);
+  every front W_a·W_b·W1 with a, b ≤ 13 is in the closed 210-front set, and sizes ≥ 14 reduce by periodicity. So window ends land in the closed set
+  whatever the continuation, not only for FILL (complements win2front).
+- verify_all.py: 26 steps.
+
+## session 15s — F1 table checked
+- f1table.py: 60,000 random macro states (C/PC/Aw/Dp/Yg/Xw, random digits and r, tapes of words, W2·H_p pairs, optional front X, final W1):
+  one macro2 step never touches more than the first 2 tokens of T (Aw/PC ≤ 2, Yg ≤ 1, C/Dp/Xw 0), and the new prefix always parses into tokens. 0 violations.
+  (No gaps came up in this random sample; the gaps were measured on the exact closure by gaploc6: first token + ≤ 4 cells.)
+
+## session 15t — full verify_all: 26/26 PASS (closure/verify_all5.out, ~45 min on 4 cores)
+Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceleration, and the affine-extension lemma; the written §1 derivation
+(now only a cross-check); periodicity (fcperiod) as a written lemma from the gap structure; the affine certs and periodicity still run on the macro code
+(windows and closure are raw-TM cross-checked).
+
+## session 16a — formalization: half-word rules in Lean (kernel-checked)
+- lean2/gen11.py (symtm) → HwRules.lean: aw_hw1 (A over 0(10)^(3q+1), any L/R), aw_h1w2 (A over 010·W_{3k+2}), aw_w2run (A over W2^k). ALL CHECKED.
+- lean2/HwEnd.lean (on bbe's Aw/enc): aw_hw1_enc  Aw L ds (0 (10)^(3p+4) R) →(8(p+1)+3 steps) Aw L (ds++[1]++0^(2p+1)) R;
+  aw_h1w2_enc  Aw L ds (0 1 0·W_{3k+2}·R) →(8k+9) Aw L (ds++[2]++0^(2k)) R;  enc_ones;  aw_w2run_enc  Aw L ds (W2^k R) →(6k) Aw L (ds++1^k) R. ALL CHECKED.
+  So (H), (H1) and the Aw-over-W2-run acceleration used by the certificates are now Lean theorems. Build: lean2/check_hw.sh (copy into bbe holdouts/<M>/lean).
+
+## session 16b — closure is now gap-free with Lean rules
+- lean2/gen12.py → HwRules2.lean (symtm, ALL CHECKED), any L and R: aw_hw0_w (A at H_{3q+3}·W_{n+2} → C, +[1]+0^(2q+1), front X_n),
+  aw_hw0_w1 (H_{3q+3}·W1·00 → C, W2·H), aw_h1_w1 (H_1·W1·W_{m+2} → C, +[2], X_m), aw_h1_w0 (H_1·W_{3j+3}·00 → C, +[2]+0^(2j+1), W_{m+1}),
+  aw_h1_wq1 (H_1·W_{3j+4}·W_{m+2} → C, +[2]+0^(2j+2), X_m), aw_h1_wq1_w1 (H_1·W_{3j+1}·W1·00 → C, W2·H), aw_h1_wq1_end (H_1·W_{3j+1}·blank).
+- macro3.py = macro2 + these. Raw-TM cross-check 16,623 new-rule instances, 0 mismatches. gapcat3: the exact closure (fronts × 0–2 words × tails)
+  now has ZERO raw-TM fallbacks, so every closure transition is a parametric Lean rule ⇒ word-size periodicity is no longer empirical there
+  (parametric in rep counts) once the closure is re-run over symbolic size classes.
+- Windows still have 311k fallbacks (gapwin.py): non-S1 local shapes around the buried X ('0011', '011…', H1·X_j, H0·H0·1, …), some of which
+  sweep W2 runs. Idea: prove each window family directly with symtm (start config with symbolic rep counts = the affine axes; symtm's cross
+  rules do the W2 runs), giving one Lean theorem per family and replacing the affine-extension lemma entirely.

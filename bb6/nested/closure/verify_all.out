@@ -1,0 +1,7 @@
+PASS      2s gap check on S1-legal C fronts (len 22): gaps only append, 0 halts
+PASS      5s post-nest / level-start windows, one buried X (j=0,1)
+PASS      0s windows for j=2,3 never tiny
+PASS    348s affine size certificates, 1-2 axes
+PASS     45s affine size certificates, 3 axes
+PASS      6s affine certificate in j (j>=3 from j=2)
+PASS      5s no nest inside any window
