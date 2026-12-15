@@ -1334,3 +1334,9 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - AUDIT.md: no L~ / ? rows left.
 - verify_all.py: 11 macro4 (no raw TM) steps added (37 total).
 - Next: Lean `Macro` state type + step function + soundness from these theorems; then the closure/window/certificate data.
+
+## Session 16f: symbolic layer begins
+- SymCore.lean: affine size expressions, symbolic segment tapes (lit/rep words, blank or opaque tail), symbolic greedy matcher with soundness (smatch_sound). Kernel-checked.
+- SymRules.lean (gen17.py): 31 tape-level rule specs (WSpec) over symbolic patterns, each with an OK proof (every concrete instance takes >0 steps to the stated MTT). Kernel-checked.
+- phistep.py: per-step digit potential Φ = len - dc over 25k real macro steps. Every non-nest step has ΔΦ in {0,2}; the only negative step is the C->Yg nest. Plan: per-spec local Φ lemma.
+- Next: window/P/Q tape specs, symbolic digits + state + covering lemma, symbolic C-step.
