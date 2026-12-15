@@ -1372,3 +1372,129 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   Unioning the bases, or exiting to H with a buried X, or H-digits from the window start all create junk tapes (0011 fronts,
   Yg facing 1...), i.e. those abstractions are too coarse.
 - Next idea: a rest flag that remembers "rest has an even digit" (appended 0^(2k), k>=1), or a proper level/counter lemma.
+
+## session 16i: product closure (prod.py), and the coupling wall again
+- prod.py = tape graph (digits ignored, edge effects recorded) x head graph (r + H/He digit heads), explicit windows at nests.
+- Fixes: head cap HK=3 runs in hcanon (head graph now closes, ~200 heads); split handling in head_apply (hsplit);
+  foldS on every tape node; tape nodes carry an "has an even digit" flag (app/ext zeros set it, C clears it).
+- Tape grammar tried: S with X tokens anywhere -> junk (W1 X adjacencies, tapes with 111). Two-state grammar
+  S/SA (X only after a W_{=2} word or at the front) + tags KW->S, KA->SA collapses most window tags.
+- Without windows the closure nearly finishes: 133-300 tapes, ~200 heads, <10 fails.
+- Blocker: spurious nests at X fronts (e.g. C | X_{3t+3} . SA reached via PC|W1 W_{=2} -> Yg -> C with no digit change).
+  Data (xr.py/xr2.py, macro.py runs): X-front C states NEVER have all-odd digits, but the even digit is usually far
+  from the end ('big' 6386 of 9732): it is an old leading zero from an earlier nest. So "no nest at an X front" is a
+  global counter fact (carry into the oldest digits only when the tape front is back at F), which the decoupled
+  head x tape product cannot see. Same wall as session 14b ("invariant must tie (r, digits) to the tape").
+- Next idea: frame/counter theory: track per tape position a bound on which digit the next carry can reach,
+  i.e. couple "head (oldest digits) changes" to the tape front being F_old (pop of a frame).
+
+## session 16j: coupled pair closure (pair.py) does not converge either
+- pair.py: states = (head, tape node) pairs, tape graph built lazily, windows only where a nest head meets its real tape.
+- 300k pairs at cap, 66k todo, 7.4k tapes, 488 windows (516k window states); fails: 204 tape (e.g. PC | W4 H_{=0} . SA,
+  junk from window exits), 102 windows not closing (nests with head [1^(3+t),*], r=12+6t at fronts like 0010 V^t . SA).
+- Data (xr2.py, index of FIRST even digit at X-front C states): 0:7910 1:1122 2:426 3:186 4:46 5:25 >=6:17.
+  So the even digit that blocks a nest at X fronts is usually in the oldest 3 digits, but not always: no fixed head
+  width captures it.
+- Session 13e/13f recap: only the left region's capacity supplies the ~1-bit last-stretch margin; right-end-only
+  invariants fail. Every finite abstraction tried so far (grammar x Phi, stack, head x tape, pairs) leaks spurious nests.
+
+## session 16k: frame data (fr2.py, fr3.py in /tmp, macro.py runs)
+- Every all-odd C state is preceded by a C step whose OUTPUT was already all-odd (walk appended only odds);
+  X-front C states always follow a C step with a non-all-odd output.
+- C steps with all-odd output happen only at fronts: W1 E (fuel exhausted), W2 E, or X ... (then Xw -> C at a W front).
+  Never at "W1 W..." (which would walk W1 -> Yg -> C at an X front with unchanged digits).
+- Reading: overflow of the digit counter (all-odd) is synchronised with the fuel running out (front W1 E) or with an
+  X turnaround. That is a counter-vs-fuel coupling: the fuel words were written by the last nest as words(ks), so the
+  tape is (roughly) the complement of the counter. A finite abstraction that forgets values cannot see the sync;
+  the invariant has to relate digits and words positionally (digit-by-word), not by flags.
+- Candidate abstraction: digits = head ++ opaque mid ++ exact tail (appends go to tail, C on an even-containing tail is
+  exact). Problem: when the C scan enters mid, whether mid still has an even digit is lost (gen0 merges [a,0] -> [a+2]).
+- Alternative: whole-configuration regular invariant (FAR-style / SAT search over DFAs on the TM tape), since the
+  digit-word correspondence is positional and might be regular modulo small counts.
+
+## session 16l: robustness of the machine, n-gram invariant check
+- craft/mk.py: 200 configs C(r=6j+6, all-odd digits, tape X_j + random words + 0010) = the "spurious" X-front nests:
+  0 halt in 2*10^8 raw steps each.
+- craft/mk3.py: 1000 random macro configs (kind in C/PC/Aw/Dp/Yg/Xw, any r 3..30, ANY digits 0..7, tape = random
+  sequence of W_n, X_j, H_p tokens): 0 halt in 5*10^6 steps. With junk tokens ('1','11','011',...) 10/400 halt.
+  With arbitrary TM state at arbitrary positions ~20% halt. So the kind/encoding context matters, values/order mostly don't.
+  Suggests a coarse invariant: left = macro-kind encoding of (r, any digits), right = (W|X|H)* tokens.
+- ctl/slk.py: strictly k-local (n-gram) closed language, F seeded from a real run and grown: HALT reachable for
+  k = 4..12 (first version claimed CLOSED: bug, left move used rw instead of rw[1:]; caught by replaying the real run
+  against the abstract set). Matches bbe's note that the BB(5) deciders fail on it.
+- bbe status (9 Nov): from blank tape only ONE nested run so far (sweep 5,391); the next is ~10^800 sweeps away.
+- Next candidates: token-level closure over the coarse language above (macro kinds + any digits + W/X/H tokens),
+  extending the macro rules to every token adjacency (the gaps like Aw facing H_{=0}+word need new Lean lemmas).
+
+## session 16m: coarse closure (coarse.py): digits arbitrary, tape = any W/X/H token sequence, nests allowed anywhere
+- With H_0 allowed: PC facing 000 (no macro rule). With H_p p>=1, END = any W then blank:
+  20k states, not closed (6k todo), ~200 'no rule' fails (PC facing W_{=0} H_p ...), ~2000 window tags from
+  junk C tapes (0010101(10)^.., 001011.., ...) that real runs never produce.
+- So the coarse language is not closed under the macro rules: either the macro rule set must be extended to every
+  token adjacency (and more junk keeps appearing), or the language must be finer, which brings back the
+  spurious-nest problem. No finite abstraction tried so far closes.
+
+## session 16n: frame-stack coarse closure + FAR
+- coarse.py with tokens W/X only (H only as nest front), END = any W or X then blank: still not closed
+  (20k states, 113 'no rule' fails, 2500 tags). Root junk: nests at non-F fronts bury X tokens; then
+  PC | W_{=0} X ... -> pW3 -> Dp -> C | 0010101(10)^.. (no macro rule for the next walk). Real runs never bury X.
+- far/far.py: FAR (finite automata reduction): DFA on one side, NFA for the "bad" set derived as least fixpoint,
+  checked sound on 119 random 3-state machines (none halt in 2e5 steps). M1: no certificate for any DFA with <= 5
+  states (20,225 canonical DFAs) on either side; hand DFAs tracking run lengths mod 1/2/3/6 and zero runs: none.
+- Diagnosis: with the real left part, the inner counter never overflows during the fuel stretch (13f margin ~1.5);
+  that is a quantitative race, invisible to regular / finite abstractions. Routes left:
+  (a) prove the race margin (needs control of the churning left encoding: cryptid-like risk);
+  (b) prove deeper nests at any front are harmless: needs macro rules (and Lean lemmas) for every token adjacency
+      produced by buried X tokens; the coarse closure shows the junk variety keeps growing.
+
+## session 16o: A1-route windows in the symbolic engine; a hole in the A1 tree check
+- coarse2.py: outside regime digit-free ('O'), tails S / T1 / T1n (T1: at most one X, only right after a W_{=2} word),
+  nest tails K = (V|WBIG)+ base; every nest opens an explicit window Yg(3,[0]^(2j+1), H.K); exit when L >= 4, segs S1-legal
+  and the tail is inside T1. 30k states: 63 tags, ~165 'no rule' fails, all from junk such as C | 0010111010...
+- The junk is real TM behaviour after an X-front nest: words(ks) . X_old -> Yg turns the last W2 into X0 right before X_old,
+  Xw leaves W1 . X_old, then PC/Yg/Dp produce 001011(10)^.. (a '111'), where the digit-free outside regime then allows nests.
+- HOLE in the A1 tree check (a2tree5.py `verdict`): ok is declared once L >= 4 and every X *in the explored prefix* is consumed
+  (xend = end of the last explored X, 0 if none); the unexplored continuation is assumed to be FILL (words only). For an X-front nest
+  the old front X sits right after words(ks), so with j >= 2 (L = 2j+1 >= 5 at once) the window is declared ok before the buried X
+  is read; fillcheck.py itself notes that an X in the continuation flips verdicts to S1bad. So the outline's "window = until the
+  buried X is consumed" is not what the code checks, and the outside closure (S1 tapes) never sees the buried X.
+  The real machine never nests at an X front (W lemma), so this matters only for the over-approximation; but the A1 proof as
+  written depends on it.
+- Consequence: the digit-independent outside regime + finite windows cannot close by itself; X-front nests must be excluded,
+  which brings back the W lemma (X-front C states have Phi odd), and W's induction needs S2/G1, which fail on crafted tapes
+  through double-exhaustion coincidences (14r-14t). Same wall as before, reached from the A1 side.
+
+## session 16p: from W to a tape-universal "no X-front overflow" lemma (/tmp/heal4.py, hx*.py -> closure/hx/)
+- heal4: level starts Yg(3,[0]^(2j+1), words(ks)+crafted T), 400 x 8000 macro steps: 3,405 even-Phi X-fronts (W breaks; 1,435 never
+  heal), but 0 X-front nests and 0 halts. So W is the wrong target; the real fact is weaker.
+- hx: 600 level starts, tapes of arbitrary W/X/H tokens: 0 X-front all-odd C states. hx2/hx3: 1 HALT, needing adjacent X.X tokens
+  (unreachable: a nest writes >= 1 word before the buried X).
+- hx4: realistic grammar (X only after a W_{=2} word or at the front, H only after W2, no X.X), 1,500 level starts x 4,000 steps:
+  0 halts, 0 EXC, and all-odd C outputs only at fronts W1 E (35), W1 o (7), W2 o (6), X (298); never at W1 . word.
+- Reduction (by hand, macro.py C rules): C output all-odd <=> input = odd^m 0 1^n (gen b=0 with odd a, or le0).
+  X-front all-odd C needs the bare route (Yg without appends), whose digits are the previous C output; every other Yg producer
+  appends a 0. So "no X-front overflow" follows from L*: a C at front W1.word never has input odd^m 0 1^n.
+- Backward chain for L*: C at W1.word front comes only from Xw on an X0 front (14r); that C1's output must be odd^m 0 1^n, so its
+  input is odd^m e 2 1^n (e even) or 2 1^n; X0 fronts come from Yg, and only the bare PC/Aw route keeps a suffix ending in 1;
+  so the C before (C0, again at a W1.word front) has input odd^m e 0 0 1^n or 0 0 1^n, and so on: a backward recursion on
+  digit-suffix patterns x front shapes. Next: mechanize it (regular suffix patterns, front tokens, r mod 6) and intersect with
+  what level starts [0]^(2j+1) can produce.
+
+## session 16q: exhaustive short-tape search for L* (closure/ls/: ex2.py, ex3.py, outputs)
+- Survey (w3.py, 1,500 hx4-grammar level starts): C states at W1.word fronts with <= 1 even digit have shapes '', 3 1, 1^14,
+  5 1^3, 0 3 1^3, 2 1^4, ... ; near misses but never odd^m 0 1^n.
+- ex2.py: DFS over ALL lazily expanded token tapes (W1..W8, X0..X2 after W=2 mod 3, H1..H4 after W2, END = W1 + blank)
+  from level starts Yg(3,[0]^(2j+1), words + T), 800 macro steps.
+  depth 5 (j<=3,k<=2): 20 L* violations (C at W1.word front with input odd^m 0 1^n), e.g. W2 W1 W2 H2 W1 END -> [1,0,1,1,1].
+  So L* as stated is FALSE on grammar tapes. But every violation and every all-odd C at an X front has r = 3 mod 6, so no nest:
+  a nest needs r = 0 mod 6 (r+3 events flip the phase; r+6 and resets don't).
+  depth 6 (j<=2,k<=1, ~4.5M leaves): 0 X-front nests, 0 violations with r = 0 mod 6; 3 HALTS, all W2^5 X0|X1 END
+  (j=1): the X token right before the final W1 becomes W1 . 0011 after Yg/Xw, then Yg faces '1' and F reads 1 -> halt.
+  So the grammar must also exclude X directly before the tape end.
+- ex3.py: start directly in an r = 0 phase: PC(6, 0^(2i+1) 1 (0^2k 1)*, T), T lazy over the grammar, X allowed at the front:
+  X-front nests DO happen (e.g. i=0, ks=[] with T = W1 W1 W2 H2 END -> r=12, [1,1] at an X front; i=1 with T = W2 X0 W2 W2 END).
+  So "no X-front nest" is not a property of (phase start, grammar tape); it depends on which fronts the r+3 flip can happen at.
+- Real-run census is useless here: from blank the run spends its time in end sweeps (T = 0010) and has only ~1 nested level,
+  so "realistic" deep tapes are defined only by the recursion itself.
+- Status: corrected target is "r+3 flips never happen with a front that later yields an X-front all-odd C"; this is again a
+  tape-universal, history-dependent statement, i.e. the same wall (14r-14t, 16o). No closing invariant found.

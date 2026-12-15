@@ -1479,3 +1479,22 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   so the C before (C0, again at a W1.word front) has input odd^m e 0 0 1^n or 0 0 1^n, and so on: a backward recursion on
   digit-suffix patterns x front shapes. Next: mechanize it (regular suffix patterns, front tokens, r mod 6) and intersect with
   what level starts [0]^(2j+1) can produce.
+
+## session 16q: exhaustive short-tape search for L* (closure/ls/: ex2.py, ex3.py, outputs)
+- Survey (w3.py, 1,500 hx4-grammar level starts): C states at W1.word fronts with <= 1 even digit have shapes '', 3 1, 1^14,
+  5 1^3, 0 3 1^3, 2 1^4, ... ; near misses but never odd^m 0 1^n.
+- ex2.py: DFS over ALL lazily expanded token tapes (W1..W8, X0..X2 after W=2 mod 3, H1..H4 after W2, END = W1 + blank)
+  from level starts Yg(3,[0]^(2j+1), words + T), 800 macro steps.
+  depth 5 (j<=3,k<=2): 20 L* violations (C at W1.word front with input odd^m 0 1^n), e.g. W2 W1 W2 H2 W1 END -> [1,0,1,1,1].
+  So L* as stated is FALSE on grammar tapes. But every violation and every all-odd C at an X front has r = 3 mod 6, so no nest:
+  a nest needs r = 0 mod 6 (r+3 events flip the phase; r+6 and resets don't).
+  depth 6 (j<=2,k<=1, ~4.5M leaves): 0 X-front nests, 0 violations with r = 0 mod 6; 3 HALTS, all W2^5 X0|X1 END
+  (j=1): the X token right before the final W1 becomes W1 . 0011 after Yg/Xw, then Yg faces '1' and F reads 1 -> halt.
+  So the grammar must also exclude X directly before the tape end.
+- ex3.py: start directly in an r = 0 phase: PC(6, 0^(2i+1) 1 (0^2k 1)*, T), T lazy over the grammar, X allowed at the front:
+  X-front nests DO happen (e.g. i=0, ks=[] with T = W1 W1 W2 H2 END -> r=12, [1,1] at an X front; i=1 with T = W2 X0 W2 W2 END).
+  So "no X-front nest" is not a property of (phase start, grammar tape); it depends on which fronts the r+3 flip can happen at.
+- Real-run census is useless here: from blank the run spends its time in end sweeps (T = 0010) and has only ~1 nested level,
+  so "realistic" deep tapes are defined only by the recursion itself.
+- Status: corrected target is "r+3 flips never happen with a front that later yields an X-front all-odd C"; this is again a
+  tape-universal, history-dependent statement, i.e. the same wall (14r-14t, 16o). No closing invariant found.
