@@ -1340,3 +1340,21 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - SymRules.lean (gen17.py): 31 tape-level rule specs (WSpec) over symbolic patterns, each with an OK proof (every concrete instance takes >0 steps to the stated MTT). Kernel-checked.
 - phistep.py: per-step digit potential Φ = len - dc over 25k real macro steps. Every non-nest step has ΔΦ in {0,2}; the only negative step is the C->Yg nest. Plan: per-spec local Φ lemma.
 - Next: window/P/Q tape specs, symbolic digits + state + covering lemma, symbolic C-step.
+
+## Session 16g: symbolic engine (symeng/se.py), outside closure done, inner nests found
+- symeng/se.py: Python reference engine mirroring the Lean specs (SymRules/SymRules2 + C rules) on symbolic states:
+  kind, r (affine or "any"), digits (opaque with Φ ≥ m, or explicit runs with affine values/counts [+ opaque prefix]),
+  tape = normalized segments (lit / rep of W6 or W2) + tail (blank or grammar tag). Rule choice follows MacroRunT.rulesT order
+  incl. notTF filters; Aw falls back to PC rules on ds++[1]. Splits: t -> 0 | t+1, t -> m t + i; tail unfold by grammar productions.
+- Outside regime (run1.py): start C(any r, Φ≥3, T ∈ S = words* W1 blank). Closes at 210 states, 0 fails, Φ never drops (no window
+  decrement rule fires). From Python's 210 fronts (run2.py): 881 states, 0 fails.
+- Windows (run4.py, from sNest1): nests become Yg(3,[0]^(2j+1), H·K_N) with tag K_N = (V-run | W_{3k+5})* · front_N · S.
+  Exit to opaque when kind C, Φ ≥ 3, S1-legal, and tail S / blank / K_N ⊆ S.
+- FINDING: "no nest inside a window" (nestin.py claim) is FALSE. xnest.py: C(3,[0]^(2j+1), X0·W2^t·X0·W2·W1) nests before the buried X
+  is consumed for j=0,1 (t≥5) and j=2 (t≥10). xnest2.py: the run still ends ok (one inner nest at r=18, then the V-run is eaten at
+  3 macro steps per W2; t up to 80). The old tree check simulated through these nests, so its verdicts may stand, but the lemma
+  as written is wrong and the affine extension must cover runs with inner nests.
+- Engine status: inner nests handled as windows with explicit tapes (0 fails at 40k states) but no convergence: long W2 runs in
+  windows need loop acceleration (widening: generalize a recurring state with a fresh count variable).
+- RELAX experiment (exit to opaque with a buried X in the tail): junk gaps (Yg facing 1000...) appear, so buried-X tails must stay
+  in explicit-digit mode.

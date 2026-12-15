@@ -1,0 +1,18 @@
+0 5 NEST at it=40 cons=40/44 r=18 ds=[1, 1, 1, 1, 1, 1]
+0 8 NEST at it=39 cons=39/62 r=18 ds=[1, 1, 1, 1, 1, 1]
+0 10 NEST at it=39 cons=39/74 r=18 ds=[1, 1, 1, 1, 1, 1]
+0 12 NEST at it=39 cons=39/86 r=18 ds=[1, 1, 1, 1, 1, 1]
+0 16 NEST at it=39 cons=39/110 r=18 ds=[1, 1, 1, 1, 1, 1]
+0 20 NEST at it=39 cons=39/134 r=18 ds=[1, 1, 1, 1, 1, 1]
+1 5 NEST at it=33 cons=33/44 r=18 ds=[1, 1, 1, 1, 1]
+1 8 NEST at it=33 cons=33/62 r=18 ds=[1, 1, 1, 1, 1]
+1 10 NEST at it=33 cons=33/74 r=18 ds=[1, 1, 1, 1, 1]
+1 12 NEST at it=33 cons=33/86 r=18 ds=[1, 1, 1, 1, 1]
+1 16 NEST at it=33 cons=33/110 r=18 ds=[1, 1, 1, 1, 1]
+1 20 NEST at it=33 cons=33/134 r=18 ds=[1, 1, 1, 1, 1]
+2 5 ok it=47
+2 8 ok it=65
+2 10 NEST at it=70 cons=70/74 r=24 ds=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+2 12 NEST at it=69 cons=69/86 r=24 ds=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+2 16 NEST at it=69 cons=69/110 r=24 ds=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+2 20 NEST at it=69 cons=69/134 r=24 ds=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
