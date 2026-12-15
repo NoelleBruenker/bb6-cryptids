@@ -1507,3 +1507,14 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - So "flips only at the end" is false; an early flip puts the level into the r = 0 phase while it is still eating fuel,
   and whether the phase's first all-odd C lands at the old front (possibly X) is exactly the fuel race (13f, route 1).
   The recursion attack reduces to the race lemma.
+
+## session 16s: race lemma, timing view (closure/ls/par.py, par2.py)
+- Sharper statement: an X front lasts one C step (C|X -> PC -> Xw -> C|W1...), so an X-front nest needs the r = 0 phase's
+  overflow (a left-end event, timed exactly by proc: times like 2^(j+1)-1, 2^(j+2)a-1) to land on that one step.
+- Raw C-step counts mod 2/4/8 since the last left-end event don't separate X fronts from left-end events (par.py).
+- par2.py (300 hx4 starts x 3000 steps): ~3,200 X-front C states; only 13 are in an r = 0 phase, and none of those has a
+  left-end event at distance 0. Left-end events AT an X front: 63, all r = 3 (restart / flip / r+6), so flips do happen at X fronts.
+  Distances from an X front to the next left-end event are 0 or odd (1,3,5,...,19) in this sample.
+- Next idea: the right clock is proc's step count (walk steps append digits), not raw C steps; compute, at each flip, the exact
+  proc overflow time of the new list 0^(2i+1) 1 U(...) together with the walk digits appended per fuel word, and compare with
+  the C-step index of the next X front. Needs rlproc.partial-style bookkeeping (session 13d) for the walk's appended digits.
