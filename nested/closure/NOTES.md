@@ -1498,3 +1498,12 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   so "realistic" deep tapes are defined only by the recursion itself.
 - Status: corrected target is "r+3 flips never happen with a front that later yields an X-front all-odd C"; this is again a
   tape-universal, history-dependent statement, i.e. the same wall (14r-14t, 16o). No closing invariant found.
+
+## session 16r: where do r+3 flips happen? (closure/ls/ex4.py, fl.py)
+- ex4 (all <= 5-token grammar tapes from level starts): ~5,700 flips, all after the level's starting tape was used up
+  (front W1 END or self-written W1 W2 W2 ...), digits after the flip 1^8.. / 0 1^5 / 0^5 1^3.
+- fl.py (400 long hx4-grammar starts x 3000 steps, head position vs the level's original tape end): 9 flips, 5 mid-tape,
+  all early in a level (macro step ~28-34) with digits 0 1^5 / 0 1^6, i.e. inside the nest's own fuel words(ks). 0 X nests.
+- So "flips only at the end" is false; an early flip puts the level into the r = 0 phase while it is still eating fuel,
+  and whether the phase's first all-odd C lands at the old front (possibly X) is exactly the fuel race (13f, route 1).
+  The recursion attack reduces to the race lemma.
