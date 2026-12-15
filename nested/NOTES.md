@@ -1372,3 +1372,18 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   Unioning the bases, or exiting to H with a buried X, or H-digits from the window start all create junk tapes (0011 fronts,
   Yg facing 1...), i.e. those abstractions are too coarse.
 - Next idea: a rest flag that remembers "rest has an even digit" (appended 0^(2k), k>=1), or a proper level/counter lemma.
+
+## session 16i: product closure (prod.py), and the coupling wall again
+- prod.py = tape graph (digits ignored, edge effects recorded) x head graph (r + H/He digit heads), explicit windows at nests.
+- Fixes: head cap HK=3 runs in hcanon (head graph now closes, ~200 heads); split handling in head_apply (hsplit);
+  foldS on every tape node; tape nodes carry an "has an even digit" flag (app/ext zeros set it, C clears it).
+- Tape grammar tried: S with X tokens anywhere -> junk (W1 X adjacencies, tapes with 111). Two-state grammar
+  S/SA (X only after a W_{=2} word or at the front) + tags KW->S, KA->SA collapses most window tags.
+- Without windows the closure nearly finishes: 133-300 tapes, ~200 heads, <10 fails.
+- Blocker: spurious nests at X fronts (e.g. C | X_{3t+3} . SA reached via PC|W1 W_{=2} -> Yg -> C with no digit change).
+  Data (xr.py/xr2.py, macro.py runs): X-front C states NEVER have all-odd digits, but the even digit is usually far
+  from the end ('big' 6386 of 9732): it is an old leading zero from an earlier nest. So "no nest at an X front" is a
+  global counter fact (carry into the oldest digits only when the tape front is back at F), which the decoupled
+  head x tape product cannot see. Same wall as session 14b ("invariant must tie (r, digits) to the tape").
+- Next idea: frame/counter theory: track per tape position a bound on which digit the next carry can reach,
+  i.e. couple "head (oldest digits) changes" to the tape front being F_old (pop of a frame).
