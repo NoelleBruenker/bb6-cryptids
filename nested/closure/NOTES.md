@@ -1549,3 +1549,17 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - Not automatic: appending 0^(2k) flips T's parity for ~54% of random lists (independent of k >= 1), so preservation across
   W_{3k+1} walks needs the phase list shape. Next: enumerate the transition types between consecutive C states of a phase
   (X -> W_{j+1}.., W1.W_n -> X, W_{3k+1}.W_n -> X, W1.W1 -> W_{>=2}, ...) and prove T-parity vs front for each, plus the start.
+
+## session 16v: transitions, and the flip front is what matters (closure/ls/trn.py, mut.py, syn.py)
+- trn.py (all phases of 16u): every C step lowers T(ds) by exactly 1 (11,582/11,582); between consecutive non-end C steps of a phase
+  NO digits are appended; front moves are only X_j -> W_(j+1).. (Xw) and W1.W_n -> X_(n-2) (bare PC/Yg). Other fronts
+  (W1.W1, W_(j+1) for j >= 1, W2.W1) occur only as the nest step.
+- mut.py: 40 real flip states; keep the first m tokens of the tape, randomise the rest (hx4-like tail): m >= 1 -> 0 X-front nests
+  in ~1,000 trials; m = 0 (random front, often X) -> 12 X-front nests. So only the flip's own front token matters.
+- syn.py: synthetic flips (C, r = 3 mod 6, ds = b.odd^n with b in {2,4,6}) at front W_n, random tail, 4,000 trials:
+  n not = 2 mod 3: 0 X-front nests (all unfinished runs sit in the end region); n = 2 mod 3: X-front nests exist (e.g. ds [2] at W2).
+- Candidate split: (A) flips never happen at an X front, nor at a W_(3k+2) front followed by more tape;
+  (B) a flip at a W_n front with n not = 2 mod 3 never leads to an X-front nest, whatever the tape after (finite case analysis
+  over the walk of W_n, then the parity invariant). Caveat: ex4's exhaustive short tapes do have flips at W2.W1 / W5.W1 fronts,
+  but only right before the tape end (harmless there). (A) is again a backward-chain question: e.g. a W2 front comes from
+  Yg's '00' branch after a bare W1 . W1 route.
