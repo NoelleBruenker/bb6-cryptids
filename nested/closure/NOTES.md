@@ -1358,3 +1358,17 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   windows need loop acceleration (widening: generalize a recurring state with a fresh count variable).
 - RELAX experiment (exit to opaque with a buried X in the tail): junk gaps (Yg facing 1000...) appear, so buried-X tails must stay
   in explicit-digit mode.
+
+## Session 16h: engine tuning (symeng/se.py), no convergence yet
+- Extra end-of-tape rules needed by the engine (raw TM, checked for several digit lists; Lean lemmas TODO):
+  PC S | 001001 B -> C S++[0] | 001 B;  PC S | 0010101 B -> C S++[0] | 001 B;  PC S++[d+1] | 101001 B -> C S++[d,0,0] | 001 B.
+- Widening along exploration paths (same shape, constants differ; digit values only by even steps, r by 6), with
+  0-step edges (split/unfold/exit/subsume) kept acyclic via 0-step ancestor sets.
+- Digit abstraction "H": explicit head ++ arbitrary rest, r explicit. C-step outcomes: b in rest (head same), b = rest[0]
+  (head.last +1/+2), rest all odd (head scan, incl. le/carry/nest). Nests only when the head is all odd and r = 0 mod 6.
+  With HKEEP=1 + coarse head/r classes the opaque part is small (23 heads, 4 r classes).
+- Blocker: windows after X-front nests. Their tail K = (V-run | W_{3k+5})* · base must be consumed before exit, and explicit
+  digits grow with every star word, so explicit windows never close (300k states, 0 failures, 32 window tags).
+  Unioning the bases, or exiting to H with a buried X, or H-digits from the window start all create junk tapes (0011 fronts,
+  Yg facing 1...), i.e. those abstractions are too coarse.
+- Next idea: a rest flag that remembers "rest has an even digit" (appended 0^(2k), k>=1), or a proper level/counter lemma.

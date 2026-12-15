@@ -85,7 +85,7 @@ def dnorm(runs):
         if out and out[-1][0]==v: out[-1]=(v,Aadd(out[-1][1],c)); continue
         out.append((v,c))
     return tuple(out)
-KEEP=8; MCAP=3
+KEEP=8; MCAP=3; HMODE=True; WINH=False; HKEEP=99; COARSE=False
 def phi_lb(runs):
     ln=sum(c[0] for v,c in runs)
     i=len(runs)
@@ -102,10 +102,27 @@ def canon(st):
     segs=norm(segs, tail is None)
     if dig[0]=='E':
         runs=dnorm(dig[1]); pf=dig[2]
-        if len(runs)>KEEP:
+        if pf is None and len(runs)>KEEP and not HMODE:
             pf='P'; runs=runs[len(runs)-KEEP:]
+        if pf=='H' and len(runs)>HKEEP: runs=runs[:HKEEP]
+        if pf=='H' and COARSE:
+            fv=[1000]
+            def cz(a,kind):
+                if not isconst(a): return a
+                n=a[0]
+                if kind=='val':
+                    if n<=1: return a
+                    fv[0]+=1; return (2+(n%2),((fv[0],2),))
+                if kind=='cnt':
+                    if n<=1: return a
+                    fv[0]+=1; return (2,((fv[0],1),))
+                return a
+            runs=tuple((cz(v,'val'),cz(c,'cnt')) for v,c in runs)
+            if r is not None and isconst(r) and r[0]>=6:
+                fv[0]+=1; r=(6+3*(r[0]%2),((fv[0],6),))
         m=dig[3]
         if pf is None: m=max(m,phi_lb(runs))
+        if pf=='H': m=max(m,sum(c[0] for v,c in runs)-1)
         dig=('E',runs,pf,min(m,MCAP))
     st=(k,r,dig,segs,tail)
     vs=svars(st)
@@ -160,6 +177,8 @@ WS=[dict(name=n,src=s,ps=pat(sp),off=o,dst=d,dig=[tuple(x) for x in dg],pre=tupl
 WS.append(dict(name='pC',src='P',ps=[],off=None,dst='C',dig=[],pre=(0,0,1,0),blankR=True))
 DS=[dict(name=n,src=s,ps=[('b',int(c)) for c in bits],li=li,lo=lo,ext=tuple(ext),dst=d,pre=tuple(int(c) for c in pre),blankR=b) for n,s,bits,li,lo,ext,d,pre,b in SP['D']]
 SRCK={'pc':'PC','aw':'Aw'}
+for nm_,bits_,li_,lo_,ext_ in [('e1','001001',0,0,(0,)),('e2','0010101',0,0,(0,)),('e3','101001',1,0,(0,0))]:
+    DS.append(dict(name=nm_,src='pc',ps=[('b',int(c)) for c in bits_],li=li_,lo=lo_,ext=ext_,dst='C',pre=(0,0,1),blankR=True))
 # ---------- grammar ----------
 def R_(u,w,c=0): return ('R',A(c,((u,1),)),w)
 def L_(s): return ('L',tuple(int(c) for c in s))
@@ -200,7 +219,7 @@ def apply_wspec(sp, st):
             cnt=Aadd(Ascale(kk,a),Aconst(b)) if kk is not None else Aconst(b)
             add.append((Aconst(v),cnt))
         lb=sum(c[0] for v,c in add)
-        dig2=('E',dig[1]+tuple(add),dig[2],dig[3]+max(0,lb-1))
+        dig2=('E',dig[1]+(tuple(add) if dig[2]!='H' else ()),dig[2],dig[3]+max(0,lb-1))
     return ('ok',[(sp['dst'],r,dig2,segs2,tail2)],sp['name'])
 def apply_dspec(sp, st):
     k,r,dig,segs,tail=st
@@ -219,6 +238,21 @@ def apply_dspec(sp, st):
         if sp['lo']<sp['li'] and not sp['ext']: mm-=1
         if mm<1: return ('fail',)
         dig2=('O',mm)
+    elif dig[2]=='H':
+        mm=dig[3]
+        if sp['lo']<sp['li'] and not sp['ext']: mm-=1
+        if mm<0: mm=0
+        if mm<1 and not dnorm(dig[1]): return ('fail','m<1 and empty head')
+        outs=[(sp['dst'],r,('E',dig[1],'H',mm),segs2,tail2)]
+        runs=dnorm(dig[1])
+        if runs:
+            v,c=runs[-1]
+            if c[0]<1: return ('split',c[1][0][0])
+            if v[0]>=sp['li']:
+                d2=('E',runs[:-1]+((v,Asub_c(c,1)),(Aadd(Asub_c(v,sp['li']),Aconst(sp['lo'])),Aconst(1)))+tuple((Aconst(e),Aconst(1)) for e in sp['ext']),'H',mm)
+                outs.append((sp['dst'],r,d2,segs2,tail2))
+            elif not isconst(v): return ('split',v[1][0][0])
+        return ('ok',outs,sp['name']+'H')
     else:
         runs=dnorm(dig[1])
         if not runs: return ('fail','dspec empty explicit')
@@ -239,12 +273,13 @@ def step(st):
         if dig[0]=='O':
             assert r is None
             return ('ok',[('PC',None,dig,segs,tail)],'Copq'), ('nest',st)
+        if dig[2]=='H': return cstep_H(st), None
         return cstep_exp(st), None
     for nm,flt in ORDER:
         sp=SPN[nm]
         st2=st
         if k=='Aw' and sp['src']=='pc':
-            dig2=dig if dig[0]=='O' else ('E',dig[1]+((Aconst(1),Aconst(1)),),dig[2],dig[3])
+            dig2=dig if (dig[0]=='O' or dig[2]=='H') else ('E',dig[1]+((Aconst(1),Aconst(1)),),dig[2],dig[3])
             st2=('PC',r,dig2,segs,tail)
         res=(apply_wspec if 'off' in sp else apply_dspec)(sp,st2)
         if res[0]=='fail': continue
@@ -354,12 +389,12 @@ def show(st):
     def sg(g):
         if g[0]=='L': return ''.join(map(str,g[1]))
         w=''.join(map(str,g[2])); return '(%s)^{%s}'%({'101010':'W','001010':'V'}.get(w,w),a(g[1]))
-    d=('Φ≥%d'%dig[1]) if dig[0]=='O' else '['+','.join('%s^%s'%(a(v),a(c)) for v,c in dig[1])+']'
+    d=('Φ≥%d'%dig[1]) if dig[0]=='O' else '['+','.join('%s^%s'%(a(v),a(c)) for v,c in dig[1])+(',*' if dig[2]=='H' else '')+']'+('Φ%d'%dig[3] if dig[2]=='H' else '')
     return '%s r=%s %s | %s · %s'%(k,'*' if r is None else a(r),d,' '.join(sg(g) for g in segs),tail or 'B')
 
 ORDER=[(n,False) for n in 'pC q xwC xw01 xw00 dpC dpY yg00 yg010 yg0'.split()]+[('aW2run',True)]+[(n,False) for n in 'aHw0w aHw0w1 aH1w1 aH1wq1w1 aH1wq1end aH1w0 aH1wq1'.split()]+[('aHw1',True)]+\
  [(n,False) for n in 'aH1w2 aQ aH1end aHalf2'.split()]+[('pW2',True)]+[(n,False) for n in 'pW3 pFend pW1 pH0 pH1'.split()]+[('pH2',True)]+\
- [(n,False) for n in 'pXw pP w5 w8 w1 w3 w4 w6 w7 w9 w10 w13 w14'.split()]
+ [(n,False) for n in 'pXw pP w5 w8 w1 w3 w4 w6 w7 w9 w10 w13 w14 e1 e2 e3'.split()]
 SPN={sp['name']:sp for sp in WS+DS}
 # ---------- symbolic C-step on explicit digits ----------
 def parity(a):
@@ -434,6 +469,7 @@ def cstep_exp(st):
             return ('fail','nest block run')
         T2=norm(tuple(words)+tuple(segs),tail is None)
         mm=smatch([('b',0),('b',0),('b',1)],T2,tail)
+        if mm[0]=='split': return mm
         if mm[0]!='ok': return ('fail','nest 001 %s'%(mm,))
         return ('ok',[('Yg',(3,()),('E',(((0,()),Aadd(Ascale(j,2),Aconst(1))),),None,0),mm[2],tail)],'wnest')
     v,c=runs[i-1]
@@ -474,20 +510,29 @@ WBIG=(L_('00'),R_(0,W6,1),L_('1010'))
 VRUN=(R_(0,W2W,1),)
 NEST_TAGS={}
 def nest_tags(N):
-    """N: opaque C state; returns tag K_N (creating grammar productions)"""
     tl=N[4]
     if tl not in (None,'S') and k_in_S(tl.rstrip("'")): tl='S'
-    N=(N[0],N[1],N[2],N[3],tl)
-    key=(N[3],N[4])
-    if key in NEST_TAGS: return NEST_TAGS[key]
-    i=len(NEST_TAGS); K='K%d'%i; K2="K%d'"%i
-    G[K]=[(VRUN,K2),(WBIG,K),(N[3],N[4])]
-    G[K2]=[(WBIG,K),(N[3],N[4])]
-    NEST_TAGS[key]=K
+    if tl not in (None,'S'):
+        words=False
+    else:
+        words = parse_words(N[3]) if tl=='S' else k_in_S_base(N[3])
+    base=(N[3],tl)
+    if base in NEST_TAGS: return NEST_TAGS[base]
+    i=len(NEST_TAGS); K=('KW%d' if words else 'KX%d')%i; K2=K+"'"
+    G[K]=[(VRUN,K2),(WBIG,K),base]; G[K2]=[(WBIG,K),base]
+    NEST_TAGS[base]=K
     return K
+GRAMMAR_CHANGED=[False]
+def k_in_S_base(segs):
+    t=norm(segs,True)
+    for ps,nx in G['S']:
+        if nx is None:
+            m=match_suffix(norm(ps,True),t)
+            if m is not None and parse_words(m[0]): return True
+    return False
 def window_start(N):
     K=nest_tags(N)
-    return ('Yg',(3,()),('E',(((0,()),A(1,((0,2),))),),None,0),(L_('0'),R_(1,W6,0),L_('10')),K)
+    return ('Yg',(3,()),('E',(((0,()),A(1,((0,2),))),),'H' if WINH else None,0),(L_('0'),R_(1,W6,0),L_('10')),K)
 def parse_words(segs, tag='S'):
     segs=norm(segs,False)
     if not segs: return True
@@ -516,22 +561,10 @@ def s1_legal(segs):
         if '11' in body: return False
     return True
 def k_in_S(tag):
-    base=G[tag][-1]
-    segs=base[0]
-    if base[1] not in ('S',None): return parse_words(segs) and k_in_S(base[1].rstrip("'"))
-    if base[1]=='S': return parse_words(segs)
-    t=norm(segs,True)
-    for cut in range(len(t)+1):
-        pass
-    # blank tail: words then terminal 0010 (normalized '001')
-    for ps,nx in G['S']:
-        if nx is None:
-            m=match_suffix(norm(ps,True),t)
-            if m is not None and parse_words(m[0]): return True
-    return False
+    return tag.startswith('KW')
 def can_exit(st):
     k,r,dig,segs,tail=st
-    if dig[0]!='E' or dig[3]<3 or k!='C': return False
+    if dig[0]!='E' or dig[2] is not None or dig[3]<3 or (k!='C' and not EXITANY): return False
     if not (r is None or (modk(r,3)==0 and r[0]>=3)): return False
     if tail is None or tail=='S': return s1_legal(segs)
     if tail.startswith('K') and k_in_S(tail.rstrip("'")): return s1_legal(segs)
@@ -540,5 +573,219 @@ def can_exit(st):
 RELAX=False
 def exit_state(st):
     k,r,dig,segs,tail=st
-    return ('C',None,('O',3),segs,tail if (tail in (None,'S') or KEEPK) else 'S')
+    if HMODE: out=(k,r,('E',dig[1],'H',dig[3]),segs,tail if (tail in (None,'S') or KEEPK) else 'S')
+    else: out=('C',None,('O',3),segs,tail if (tail in (None,'S') or KEEPK) else 'S')
+    if EXITFOLD and out[4] in (None,'S'): out=foldS(out)
+    return out
+EXITFOLD=True; EXITANY=True
+def foldS(st):
+    k,r,dig,segs,tail=st
+    segs=norm(segs,tail is None)
+    if tail is None:
+        for ps,nx in G['S']:
+            if nx is None:
+                m=match_suffix(norm(ps,True),segs)
+                if m is not None: segs=norm(m[0],False); tail='S'; break
+        if tail is None: return st
+    ch=True
+    while ch:
+        ch=False
+        for ps,nx in G['S']:
+            if nx!='S': continue
+            m=match_suffix(ps,segs)
+            if m is not None and m[0]:
+                segs=norm(m[0],False); ch=True; break
+    return canon((k,r,dig,segs,tail))
 KEEPK=True
+# ---------- subsumption with substitution, widening ----------
+def st_affs(st):
+    k,r,dig,segs,tail=st; out=[]
+    if r is not None: out.append(r)
+    if dig[0]=='E':
+        for v,c in dig[1]: out+=[v,c]
+    for g in segs:
+        if g[0]=='R': out.append(g[1])
+    return out
+def aff_kinds(st):
+    k,r,dig,segs,tail=st; out=[]
+    if r is not None: out.append('r')
+    if dig[0]=='E':
+        for v,c in dig[1]: out+=['val','cnt']
+    for g in segs:
+        if g[0]=='R': out.append('rep')
+    return out
+def st_shape(st):
+    k,r,dig,segs,tail=st
+    d=('O',dig[1]) if dig[0]=='O' else ('E',len(dig[1]),dig[2])
+    sg=tuple(('L',g[1]) if g[0]=='L' else ('R',g[2]) for g in segs)
+    return (k,r is None,d,sg,tail)
+def solve(pairs):
+    """find sigma (B var -> aff over A vars) with b[sigma]==a for all (b,a)"""
+    sig={}; pend=list(pairs); prog=True
+    while pend and prog:
+        prog=False; rest=[]
+        for b,a in pend:
+            un=[(v,c) for v,c in b[1] if v not in sig]
+            if not un:
+                if Asubst(b,sig)!=a: return None
+                prog=True; continue
+            if len(un)>1: rest.append((b,a)); continue
+            v,c=un[0]
+            known=Asubst((b[0],tuple(x for x in b[1] if x[0]!=v)),sig)
+            # a = known + c*sigma(v)
+            r0=a[0]-known[0]
+            if r0<0 or r0%c: return None
+            kd=dict(known[1]); cs=[]
+            for x,y in a[1]:
+                y2=y-kd.pop(x,0)
+                if y2<0 or y2%c: return None
+                if y2: cs.append((x,y2//c))
+            if any(y for y in kd.values()): return None
+            sig[v]=(r0//c,tuple(cs)); prog=True
+        pend=rest
+    if pend: return None
+    return sig
+def subsumes(B,A):
+    if st_shape(B)!=st_shape(A): return None
+    if B[2][0]=='O':
+        if B[2][1]>A[2][1]: return None
+    elif B[2][3]>A[2][3]: return None
+    return solve(list(zip(st_affs(B),st_affs(A))))
+def rebuild(st,affs):
+    k,r,dig,segs,tail=st; it=iter(affs)
+    if r is not None: r=next(it)
+    if dig[0]=='E':
+        dig=('E',tuple((next(it),next(it)) for _ in dig[1]),dig[2],dig[3])
+    segs=tuple(('R',next(it),g[2]) if g[0]=='R' else g for g in segs)
+    return (k,r,dig,segs,tail)
+Amk=A
+def widen(A,A2):
+    fv=max(svars(A)+svars(A2),default=-1)+1
+    new=[]
+    kinds=aff_kinds(A)
+    for (a,b),kd in zip(zip(st_affs(A),st_affs(A2)),kinds):
+        if a==b: new.append(a); continue
+        if a[1]==b[1]:
+            md={'val':2,'r':6}.get(kd,1)
+            if (b[0]-a[0])%md: return None
+            if b[0]<a[0]: new.append(b)
+            else: new.append(Amk(a[0],a[1]+((fv,b[0]-a[0]),))); fv+=1
+            continue
+        # different var parts: try the more general one
+        if solve([(a,b)]) is not None: new.append(a)
+        elif solve([(b,a)]) is not None: new.append(b)
+        else: return None
+    W=rebuild(A,new)
+    if A[2][0]=='E': W=(W[0],W[1],('E',W[2][1],W[2][2],min(A[2][3],A2[2][3])),W[3],W[4])
+    W=canon(W)
+    if subsumes(W,A) is None or subsumes(W,A2) is None: return None
+    return W
+def explore2(starts, maxn=20000, widen_after=2):
+    nodes={}; order=[]; edges={}; fails=[]; nests=[]; byshape=collections.defaultdict(list)
+    anc={}   # node -> set of 0-step ancestors (incl. itself)
+    todo=collections.deque()
+    par={}
+    def new(s,a0,p=None):
+        par[len(order)]=p
+        nodes[s]=len(order); order.append(s); todo.append(s); byshape[st_shape(s)].append(nodes[s])
+        anc[nodes[s]]=a0|{nodes[s]}
+        return nodes[s]
+    def add(s,parent=None,zero=False):
+        s=canon(s)
+        a0=anc[parent] if (zero and parent is not None) else frozenset()
+        if s in nodes and nodes[s] not in a0: return nodes[s]
+        sh=st_shape(s)
+        for i in byshape[sh]:
+            if i in a0: continue
+            if subsumes(order[i],s) is not None: return i
+        if WIDEN and parent is not None:
+            j=parent; d=0
+            while j is not None and d<WDEPTH:
+                if st_shape(order[j])==sh and j not in a0:
+                    W=widen(order[j],s)
+                    if W is not None:
+                        if W in nodes: return nodes[W]
+                        return new(W,a0,parent)
+                    break
+                j=par.get(j); d+=1
+        return new(s,a0,parent)
+    for s in starts: add(s)
+    while todo and len(order)<maxn:
+        s=todo.popleft(); i=nodes[s]
+        if can_exit(s):
+            edges[i]=('exit',None,[add(exit_state(s),i,True)]); continue
+        res,extra=step(s)
+        if extra:
+            nests.append(s)
+            if WINDOWS: res=(res[0],res[1]+[window_start(s)],res[2]+'+nest')
+        if res[0]=='ok': edges[i]=('ok',res[2],[add(x,i,False) for x in res[1]])
+        elif res[0] in ('split','unfold','splitm'): edges[i]=(res[0],res[1:] ,[add(x,i,True) for x in expand(s,res)])
+        else: fails.append((s,res)); edges[i]=('fail',)
+    return nodes,order,edges,fails,nests,len(todo)
+WIDEN=True; WDEPTH=60
+# ---------- C-step on head ++ arbitrary rest ----------
+def words_of(ks):
+    words=[]
+    for kk,cnt in ks:
+        if kk==(0,()): words.append(('R',cnt,W2W)); continue
+        if isconst(cnt):
+            for _ in range(cnt[0]): words+=[L_('00'),('R',kk,W6),L_('1010')]
+            continue
+        return None
+    return words
+def cstep_H(st):
+    k,r,dig,segs,tail=st
+    head=list(dnorm(dig[1])); m=dig[3]
+    if r is None: return ('fail','H needs r')
+    outs=[('PC',r,('E',tuple(head),'H',m),segs,tail)]   # A1
+    if head:
+        v,c=head[-1]
+        if c[0]<1: return ('split',c[1][0][0])
+        for inc in (1,2):
+            outs.append(('PC',r,('E',tuple(head[:-1])+((v,Asub_c(c,1)),(Aadd(v,Aconst(inc)),Aconst(1))),'H',m),segs,tail))
+    # B: head scan with rest all odd
+    if not head:
+        if r==(3,()): outs.append(('PC',(3,()),('E',(),'H',m),segs,tail)); return ('ok',outs,'CH')
+        m6=modk(r,6)
+        if m6 is None: return ('splitm',r[1][0][0],6)
+        if m6==3:
+            if r[0]<9: return ('split',r[1][0][0]) if r[1] else ('fail','r<9')
+            q=((r[0]-9)//6, tuple((x,y//6) for x,y in r[1]))
+            outs.append(('PC',(3,()),('E',(((0,()),Aadd(Ascale(q,2),Aconst(3))),((1,()),(1,()))),'H',m),segs,tail))
+            return ('ok',outs,'CH')
+        if r[0]<6: return ('split',r[1][0][0]) if r[1] else ('fail','r<6')
+        return nest_H(st,[],outs)
+    res=cstep_exp(('C',r,('E',tuple(head),None,m),segs,tail))
+    if res[0]!='ok':
+        return res
+    if res[2]=='wnest':
+        ks=[((v[0]-1)//2, tuple((x,y//2) for x,y in v[1])) and (((v[0]-1)//2, tuple((x,y//2) for x,y in v[1])),c) for v,c in head]
+        return nest_H(st,ks,outs)
+    for o in res[1]:
+        outs.append((o[0],o[1],('E',o[2][1],'H',m),o[3],o[4]))
+    return ('ok',outs,'CH'+res[2])
+def nest_H(st,ks,outs):
+    k,r,dig,segs,tail=st
+    j=((r[0]-6)//6, tuple((x,y//6) for x,y in r[1]))
+    N=('C',None,None,segs,tail)
+    K=nest_tags(N)
+    dg=('E',(((0,()),Aadd(Ascale(j,2),Aconst(1))),),'H' if WINH else None,0)
+    w=words_of(ks)
+    if w is None: return ('fail','nest block run')
+    firsts=[tuple(w)] if w else [ (VRUN[0],)+(), WBIG ]
+    for fw in ([tuple(w)] if w else [None,None]):
+        pass
+    cands=[]
+    if w: cands.append((tuple(w),K))
+    else:
+        b=fresh(st)
+        for prod in G[K]:
+            if prod[1] is not None and prod[1].startswith('K'):
+                ps,nx=instantiate(prod,b); cands.append((ps,nx))
+    for ps,nx in cands:
+        T2=norm(tuple(ps),False)
+        mm=smatch([('b',0),('b',0),('b',1)],T2,nx)
+        if mm[0]=='split': return mm
+        if mm[0]!='ok': return ('fail','nestH 001 %s'%(mm,))
+        outs.append(('Yg',(3,()),dg,mm[2],nx))
+    return ('ok',outs,'CHnest')
