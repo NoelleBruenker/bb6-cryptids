@@ -1579,3 +1579,15 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - A proof of (B) needs parity identities T(L . A) vs T(L) for the append patterns A of each walk, on the class of mid-phase
   lists L = (proc steps of D0 with earlier appends); fpar's right-to-left state (inc, all-ones/first digit of S1) is the natural
   transducer for that. Not done.
+
+## session 16x: lemma (B) is false for general tapes (closure/ls/cls.py, cx.py)
+- cls.py (synthetic flips at W_n fronts, n not = 2 mod 3, random tails): the "T odd <=> X front" map fails off the W2-alternation
+  regions (69 X fronts with even T), and W1.W2 fronts carry both parities. So parity is not the general mechanism; at X fronts
+  reached through zero appends the list simply ends in 0 (never all-odd).
+- Exact reduction: an X-front nest needs a C with T_rem = 1 (all-odd output next) at a front whose walk to the next C is
+  (Aw over W2)* + bare W1 + Yg '010' (no zero appended); so it is T_rem = 1 at such fronts that must be excluded.
+- cx.py: flips C(3, [2|4] 1^q) at a W1 front followed by 4 tokens from {W1,W2,W4,W5,H1,H2,X0} then W2^3 W1:
+  150 X-front nests out of ~19k, e.g. [2] with W1 . W1 W1 H1 W1, W1 . W1 W1 W5 X0, W1 . W1 W2 H2 W1 (the last one is hx4-grammar legal).
+  So (B) fails; whether X-front nests occur depends on tape adjacencies such as W1.W1 and W2.H_p near the flip, i.e. on the
+  joint (digits, tape) structure that only the recursion controls. Same wall as 14r-14t, 16o, 16q.
+- What survives as proved math: the parity formula for proc times, and "a flip's output 0^(2i+1) 1 U(F) has odd proc time".
