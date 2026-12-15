@@ -1,0 +1,26 @@
+PASS      2s gap check on S1-legal C fronts (len 22): gaps only append, 0 halts
+PASS      5s post-nest / level-start windows, one buried X (j=0,1)
+PASS      0s windows for j=2,3 never tiny
+PASS    370s affine size certificates, 1-2 axes
+PASS     51s affine size certificates, 3 axes
+PASS      6s affine certificate in j (j>=3 from j=2)
+PASS      5s no nest inside any window
+PASS     12s windows with half-word tokens (nests at any front)
+PASS      2s front-automaton closure (outside windows)
+PASS      9s every window ends on a closed front
+PASS      2s front closure with exact tape end (no truncation)
+PASS    275s front closure over 2,161 digit tails
+PASS     23s closure with 3 continuation words (sizes<=13)
+PASS    552s STRICT affine certificates, 1-2 axes (guard thresholds, lines t=2..5)
+PASS     99s STRICT affine certificates, 3 axes
+PASS      6s STRICT affine certificate in j
+PASS      0s half-word rules (H),(H1): segment-walk proof + raw-TM cross-check
+PASS      5s word-size periodicity: sizes >=9 act like size-3
+PASS      6s [macro2] windows j=0,1 with (H)/(H1) rules
+PASS     15s [macro2] windows with half-word tokens
+PASS     21s [macro2] exact closure, 3 words
+PASS    637s [macro2] STRICT certs 1-2 axes
+PASS    125s [macro2] STRICT certs 3 axes
+PASS     33s raw-TM cross-check: all window leaves reproduced by an independent simulator
+PASS     11s raw-TM cross-check: all exact front-closure transitions
+PASS    162s FILL convention: window verdicts and trajectories (before the final state) independent of the continuation

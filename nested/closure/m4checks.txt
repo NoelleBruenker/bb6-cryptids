@@ -1,0 +1,19 @@
+== a2tree5j.py 12 4 10 1 14
+(2, 0, {'ok': 3594}, 6, [])
+(3, 3, {'ok': 1185}, 5, [])
+(3, 0, {'ok': 3594}, 6, [])
+== a2tree6.py 12 4 10 1 14
+(0, 0, {'ok': 17073, 'tiny_with_buriedX': 16874}, 7, [])
+(1, 1, {'ok': 29284, 'tiny_with_buriedX': 28930}, 8, [])
+(1, 0, {'ok': 225654, 'tiny_with_buriedX': 224042, 'EXC RuntimeError': 910}, 13, [('EXC RuntimeError', (('W', 1), ('W', 2), ('H', 12))), ('EXC RuntimeError', (('W', 1), ('W', 2), ('H', 11))), ('EXC RuntimeError', (('W', 1), ('W', 2), ('H', 10))), ('EXC RuntimeError', (('W', 1), ('W', 2), ('H', 9)))]
+== nestin.py
+total nests 0
+== win2front.py
+Counter({('in', 'withinprefix'): 129463, ('in', 'pastprefix'): 13676})
+distinct NEW fronts 0
+== fcexact3.py 3 13
+conts 2380
+{'C': 6904380, 'mid': 6849820, 'XNEST': 92820, 'endreach': 54560}
+NEW 0 []
+== fcperiod.py 9 3
+comparisons 801696 mismatches 0
