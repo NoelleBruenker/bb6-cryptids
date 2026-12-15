@@ -23,7 +23,18 @@ proved macro program. Everything around it is checked.
 - Robustness: 1000 random macro configurations (any kind, any r, any digits, any order of W/X/H tokens) never halt in
   5*10^6 steps; 200 crafted "spurious" nests at X fronts never halt in 2*10^8 steps.
 
-## 3. Why no closed invariant yet
+## 2b. Correction: the main proof line already sidesteps the race (A1 route, closure/PROOF_OUTLINE_A1.md)
+The A1 argument (sessions 15i-15t, verify_all 26/26 PASS) does NOT need "no nest at X fronts": outside windows the tape
+evolves independently of the digits, so every C state is allowed to nest (nondeterministically), and every nest opens a
+window that a finite tree check (a2tree5/6, explicit start C(3,[0]^(2j+1), X(h)·tokens), DFS over the next tokens, sizes by
+affine certificates) shows ends on a closed front (210 fronts) with no halt. So the race is only an obstacle for
+digit-coupled invariants; the A1 route replaces it by finite window checks. Its open items: [C]/[W] tags in the outline
+(affine-extension lemma, periodicity write-up, halting-family derivation, nest-inside-window case from 16g), and the Lean
+encoding of closure + windows + certificates (session 16's symbolic engine was the attempt; windows did not converge there
+because digits were explicit and the post-nest word star is unbounded, while the tree check stops as soon as L >= 4 and
+the explored X tokens are consumed).
+
+## 3. Why no closed digit-coupled invariant yet
 Every finite abstraction tried leaks at the same spot: a nest (all digits odd, r = 0 mod 6) at an X front, which the
 real machine never does. In real runs the digit counter overflows only when its fuel (the tape words a nest wrote)
 is exhausted; X fronts always carry an even digit, usually an old leading 0 (first even digit at index 0..5, rarely
@@ -37,7 +48,10 @@ Tried and failed (details in NOTES.md 16g-16n):
   run-length-mod-3/6 DFAs (16n).
 
 ## 4. Routes forward
-1. **Race lemma** (recommended): prove inner overflow can't precede fuel exhaustion, from the exact proc recursion
+0. **Formalize the A1 route** (recommended after re-reading 15i-15t): encode its window tree as symbolic window families
+   (symtm-style, one Lean theorem per family, or a checker over the tree with an affine-extension lemma), reuse the
+   881-state outside closure, and feed the result into not_halts_of_macro_inv.
+1. **Race lemma**: prove inner overflow can't precede fuel exhaustion, from the exact proc recursion
    (proof_proc.md, already proved on paper) plus a bound on the left encoding. Then build `I` as "frame stack" states
    whose nests happen only at F fronts.
 2. **Harmless deeper nests**: show a nest at any front still ends in a sweep configuration; needs macro rules for all
