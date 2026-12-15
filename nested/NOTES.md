@@ -1518,3 +1518,20 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - Next idea: the right clock is proc's step count (walk steps append digits), not raw C steps; compute, at each flip, the exact
   proc overflow time of the new list 0^(2i+1) 1 U(...) together with the walk digits appended per fuel word, and compare with
   the C-step index of the next X front. Needs rlproc.partial-style bookkeeping (session 13d) for the walk's appended digits.
+
+## session 16t: a parity mechanism for "no X-front nest" (closure/ls/ph.py, ph2.py, rph.py, tr3.py)
+- Distinguish all-odd OUTPUT at an X front (harmless: Xw turns X0 into a W1 front, the nest happens one C step later at a W front)
+  from all-odd INPUT at an X front (the nest we must exclude).
+- ph2.py (2,400 hx4 starts x 3000 steps): 46 r = 0 phases (flip -> nest). Fronts inside phases: only W1.word, X, end W1
+  (plus W4/W7 = Xw of X_j). Typical long phase: flip at a W1.W2 front, then C fronts alternate X (odd steps) / W1.W2 (even),
+  digits change only by C steps (the bare W1 route and Xw keep digits). 15/15 X-front states have parity opposite to the nest step.
+- Mechanism: at a flip the list is 0^(2i+1) 1 U(F); by Lemmas O/R of proof_proc.md the time to all-odd is 2^(i+1)-1 or
+  2^(i+2)a-1: ODD. Counting the flip as step 0 (at a W1.word front), all-odd output happens at an odd step = an X front,
+  so the all-odd input (nest) is at an even step = a W front. Appended trailing 1s (Aw) are inert (Lemma Tail) and don't shift it.
+- The crafted X nests of 16q/ex3 break exactly the hypotheses: phase start at a W1.W1 front (Yg meets 0001, no X step) followed by
+  W2.H2 (Aw's H rule makes an X out of an H), or at a W2.X0 front (Aw + Xw before the first C shifts the parity by one).
+- Real run from blank (rph.py): the one flip in 15k macro steps happens at the tape END (front W1, |ds| = 2182), as the race
+  picture says; the phase then lives in the end region where no X exists.
+- Candidate Parity Lemma: in every reachable r = 0 phase, (a) the flip is at a W1.word or end front, (b) until the nest the fronts
+  are only X / W1.word alternations, end W1 and Xw images, with no zero appends. Then (O/R oddness) no X-front nest. (a)/(b) are
+  local tape conditions near the flip front, much weaker than W or L*; still need a proof that real tapes satisfy them.
