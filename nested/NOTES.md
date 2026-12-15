@@ -1563,3 +1563,19 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
   over the walk of W_n, then the parity invariant). Caveat: ex4's exhaustive short tapes do have flips at W2.W1 / W5.W1 fronts,
   but only right before the tape end (harmless there). (A) is again a backward-chain question: e.g. a W2 front comes from
   Yg's '00' branch after a bare W1 . W1 route.
+
+## session 16w: lemma (B), first pieces (closure/ls/exB.py)
+- Flip output is D0 = 0^(2i+1) 1 U(F) where F = the flip's odd tail (stepD([0]^(2i+1),0,ks) = 0^(2i+1) . 1 . U(F)), so by
+  Lemmas O/R T(D0) = 1, 2^(i+1)-1 or 2^(i+2)a(F)-1: always odd.
+- After the flip the PC walks the flip front W_n:
+  n = 1, next W_m (m >= 2): bare Yg, C at X_(m-2), digits D0: T odd at an X front (invariant holds).
+  n = 1, next W1: Yg meets '00', C at a W_(>=2) front with T odd (invariant fails locally; data: such phases still nest at W).
+  n = 3k+1 (k >= 1): Yg with D0 . 0^(2k): T(D0 0^(2k)) is odd for all D0 of flip shape (20,000 random D0, k = 1..3), C at X: ok.
+  n = 3k: Dp with D0 . 0^(2k-1): T odd as well, but the next C front is W_(m+1) (m = size of the next word), not X, so the
+  invariant has to be stated per front class, not just X vs non-X.
+- exB.py, bounded exhaustive check: flips C(r = 3, [b] + F), b in {2,4}, F in {1,3,5}^(<=4), front W_n with n in {1,3,4,6,7},
+  every grammar tape of <= 3 further tokens (W1..W8, X0..X3 after W = 2 mod 3, H1..H3 after W2, END), 1000 macro steps:
+  0 X-front nests, 0 halts (1,933 nests elsewhere, 1,315 flip-backs; most leaves cut at depth 3 while the phase still runs).
+- A proof of (B) needs parity identities T(L . A) vs T(L) for the append patterns A of each walk, on the class of mid-phase
+  lists L = (proc steps of D0 with earlier appends); fpar's right-to-left state (inc, all-ones/first digit of S1) is the natural
+  transducer for that. Not done.
