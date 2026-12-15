@@ -1463,3 +1463,19 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - Consequence: the digit-independent outside regime + finite windows cannot close by itself; X-front nests must be excluded,
   which brings back the W lemma (X-front C states have Phi odd), and W's induction needs S2/G1, which fail on crafted tapes
   through double-exhaustion coincidences (14r-14t). Same wall as before, reached from the A1 side.
+
+## session 16p: from W to a tape-universal "no X-front overflow" lemma (/tmp/heal4.py, hx*.py -> closure/hx/)
+- heal4: level starts Yg(3,[0]^(2j+1), words(ks)+crafted T), 400 x 8000 macro steps: 3,405 even-Phi X-fronts (W breaks; 1,435 never
+  heal), but 0 X-front nests and 0 halts. So W is the wrong target; the real fact is weaker.
+- hx: 600 level starts, tapes of arbitrary W/X/H tokens: 0 X-front all-odd C states. hx2/hx3: 1 HALT, needing adjacent X.X tokens
+  (unreachable: a nest writes >= 1 word before the buried X).
+- hx4: realistic grammar (X only after a W_{=2} word or at the front, H only after W2, no X.X), 1,500 level starts x 4,000 steps:
+  0 halts, 0 EXC, and all-odd C outputs only at fronts W1 E (35), W1 o (7), W2 o (6), X (298); never at W1 . word.
+- Reduction (by hand, macro.py C rules): C output all-odd <=> input = odd^m 0 1^n (gen b=0 with odd a, or le0).
+  X-front all-odd C needs the bare route (Yg without appends), whose digits are the previous C output; every other Yg producer
+  appends a 0. So "no X-front overflow" follows from L*: a C at front W1.word never has input odd^m 0 1^n.
+- Backward chain for L*: C at W1.word front comes only from Xw on an X0 front (14r); that C1's output must be odd^m 0 1^n, so its
+  input is odd^m e 2 1^n (e even) or 2 1^n; X0 fronts come from Yg, and only the bare PC/Aw route keeps a suffix ending in 1;
+  so the C before (C0, again at a W1.word front) has input odd^m e 0 0 1^n or 0 0 1^n, and so on: a backward recursion on
+  digit-suffix patterns x front shapes. Next: mechanize it (regular suffix patterns, front tokens, r mod 6) and intersect with
+  what level starts [0]^(2j+1) can produce.
