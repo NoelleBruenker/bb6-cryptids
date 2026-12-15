@@ -1433,3 +1433,16 @@ Open for a submission-grade proof: Lean versions of (H)/(H1), the Aw-run acceler
 - So the coarse language is not closed under the macro rules: either the macro rule set must be extended to every
   token adjacency (and more junk keeps appearing), or the language must be finer, which brings back the
   spurious-nest problem. No finite abstraction tried so far closes.
+
+## session 16n: frame-stack coarse closure + FAR
+- coarse.py with tokens W/X only (H only as nest front), END = any W or X then blank: still not closed
+  (20k states, 113 'no rule' fails, 2500 tags). Root junk: nests at non-F fronts bury X tokens; then
+  PC | W_{=0} X ... -> pW3 -> Dp -> C | 0010101(10)^.. (no macro rule for the next walk). Real runs never bury X.
+- far/far.py: FAR (finite automata reduction): DFA on one side, NFA for the "bad" set derived as least fixpoint,
+  checked sound on 119 random 3-state machines (none halt in 2e5 steps). M1: no certificate for any DFA with <= 5
+  states (20,225 canonical DFAs) on either side; hand DFAs tracking run lengths mod 1/2/3/6 and zero runs: none.
+- Diagnosis: with the real left part, the inner counter never overflows during the fuel stretch (13f margin ~1.5);
+  that is a quantitative race, invisible to regular / finite abstractions. Routes left:
+  (a) prove the race margin (needs control of the churning left encoding: cryptid-like risk);
+  (b) prove deeper nests at any front are harmless: needs macro rules (and Lean lemmas) for every token adjacency
+      produced by buried X tokens; the coarse closure shows the junk variety keeps growing.

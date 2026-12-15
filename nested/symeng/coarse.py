@@ -9,7 +9,7 @@ TOK=sys.argv[2] if len(sys.argv)>2 else 'WXH'
 prods=[(W(1),'S'),(W(2),'S'),(W(0),'S')]
 if 'X' in TOK: prods+=[(XT(c),'S') for c in range(3)]
 if 'H' in TOK: prods+=[(HT(c),'S') for c in range(3)]
-END=[(W(1),None),(W(2),None),(W(0),None)]
+END=[(W(1),None),(W(2),None),(W(0),None)]+[(XT(c),None) for c in range(3)]
 se.setG({'S':prods+END})
 se.WINDOWS=True; se.HMODE=False; se.COARSE=False; se.WEAKK=False
 se.can_exit=lambda st: False
@@ -67,4 +67,17 @@ for s,r in fails:
     if key in seen: continue
     seen.add(key); print('FAIL',show(s),r)
     if len(seen)>12: break
+par={}
+for i,e in edges.items():
+    if len(e)>2:
+        for j in e[2]: par.setdefault(j,(i,e[0],e[1]))
+def path(j,n=10):
+    out=[]
+    while j is not None and n>0:
+        out.append(show(order[j])+'   <-'+str(par.get(j,(None,'root'))[1:])); j=par.get(j,(None,))[0]; n-=1
+    return out
+import re
+jk=[i for i,s in enumerate(order) if s[0]=='C' and '0010101 ' in show(s)]
+if jk:
+    print('PATH'); [print('  ',x) for x in path(jk[0],14)]
 for b,K in list(se.NEST_TAGS.items())[:25]: print('B',K,show(('C',None,ODIG,b[0],b[1])))
