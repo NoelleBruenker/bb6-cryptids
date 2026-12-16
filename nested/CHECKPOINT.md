@@ -1,5 +1,11 @@
 # BB(6) holdout M1 = 1RB0LC_1RC1RE_1RD0RA_0LE0RF_1RA0LD_1LD--- (bbchallenge 115779): status report
 
+> **Update, 16 Dec 2026. Proven nonhalting from blank in Lean.**
+> [Nonhalt.lean](lean2/Nonhalt.lean) proves `H115779.nonhalting` and `H115779.runs_forever`.
+> See [the proof and reproduction instructions](NONHALTING.md) for the binary countdown
+> invariant and the checks against busy-beaver-explorer at `e76b68e3`.
+> The report below records the earlier investigation.
+
 15 Dec 2026. Repo: JakobBruenker/bb6-cryptids, folder `nested/`. Session-by-session details are in `NOTES.md`; the
 section numbers below (13f, 16o, ...) refer to it.
 
